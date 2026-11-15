@@ -12,7 +12,7 @@ export function FeaturePlaceholder({ code, title, description, icon: Icon, empty
       <PageHeader code={code} title={title} description={description} action={action} />
       <Card className="placeholder">
         <span className="feature-icon"><Icon size={32} aria-hidden="true" /></span>
-        <span className="pill">Màn hình đang phát triển</span>
+        <span className="pill">Page under development</span>
         <h2>{emptyTitle}</h2>
         <div className="placeholder-description">{children}</div>
       </Card>

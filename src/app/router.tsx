@@ -16,7 +16,7 @@ import { pageTitles } from './navigation'
 function RouteAccessibility() {
   const { pathname } = useLocation()
   useEffect(() => {
-    document.title = `${pageTitles[pathname] ?? 'Không tìm thấy trang'} | CLMS`
+    document.title = `${pageTitles[pathname] ?? 'Page not found'} | CLMS`
     document.getElementById('main-content')?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
   }, [pathname])

@@ -6,13 +6,13 @@ type StatusBadgeProps =
   | { kind: 'monitoring'; status: MonitoringStatus }
 
 const locationStates = {
-  INSIDE: { label: 'Trong vùng', icon: CircleCheck, tone: 'success' },
-  OUTSIDE: { label: 'Ngoài vùng', icon: TriangleAlert, tone: 'danger' },
-  UNKNOWN: { label: 'Không xác định', icon: CircleHelp, tone: 'warning' },
+  INSIDE: { label: 'Inside zone', icon: CircleCheck, tone: 'success' },
+  OUTSIDE: { label: 'Outside zone', icon: TriangleAlert, tone: 'danger' },
+  UNKNOWN: { label: 'Unknown', icon: CircleHelp, tone: 'warning' },
 }
 const monitoringStates = {
-  ON: { label: 'Giám sát bật', icon: Play, tone: 'info' },
-  OFF: { label: 'Giám sát tắt', icon: Pause, tone: 'neutral' },
+  ON: { label: 'Monitoring on', icon: Play, tone: 'info' },
+  OFF: { label: 'Monitoring off', icon: Pause, tone: 'neutral' },
 }
 
 export function StatusBadge(props: StatusBadgeProps) {

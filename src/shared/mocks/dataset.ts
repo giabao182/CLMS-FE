@@ -13,20 +13,20 @@ const outsideFix = {
 const dataset: MockDataset = {
   isMock: true,
   asOf,
-  parent: { id: 'parent-demo', displayName: 'Phụ huynh demo', email: 'parent@example.com' },
+  parent: { id: 'parent-demo', displayName: 'Demo parent', email: 'parent@example.com' },
   children: [
-    { id: 'child-01', displayName: 'Trẻ demo 01' },
-    { id: 'child-02', displayName: 'Trẻ demo 02' },
-    { id: 'child-03', displayName: 'Trẻ demo 03' },
-    { id: 'child-04', displayName: 'Trẻ demo 04' },
-    { id: 'child-05', displayName: 'Trẻ demo 05' },
+    { id: 'child-01', displayName: 'Demo child 01' },
+    { id: 'child-02', displayName: 'Demo child 02' },
+    { id: 'child-03', displayName: 'Demo child 03' },
+    { id: 'child-04', displayName: 'Demo child 04' },
+    { id: 'child-05', displayName: 'Demo child 05' },
   ],
   devices: [
-    { id: 'device-01', displayName: 'Thiết bị demo 01', serialNumber: 'MOCK-001' },
-    { id: 'device-02', displayName: 'Thiết bị demo 02', serialNumber: 'MOCK-002' },
-    { id: 'device-03', displayName: 'Thiết bị demo 03', serialNumber: 'MOCK-003' },
-    { id: 'device-04', displayName: 'Thiết bị demo 04', serialNumber: 'MOCK-004' },
-    { id: 'device-05', displayName: 'Thiết bị chưa liên kết (demo)', serialNumber: 'MOCK-005' },
+    { id: 'device-01', displayName: 'Demo device 01', serialNumber: 'MOCK-001' },
+    { id: 'device-02', displayName: 'Demo device 02', serialNumber: 'MOCK-002' },
+    { id: 'device-03', displayName: 'Demo device 03', serialNumber: 'MOCK-003' },
+    { id: 'device-04', displayName: 'Demo device 04', serialNumber: 'MOCK-004' },
+    { id: 'device-05', displayName: 'Unlinked device (demo)', serialNumber: 'MOCK-005' },
   ],
   deviceLinks: [
     { id: 'link-01', childId: 'child-01', deviceId: 'device-01', linkedAt: '2026-11-14T08:00:00+07:00' },
@@ -36,11 +36,11 @@ const dataset: MockDataset = {
   ],
   geofences: [
     {
-      id: 'zone-circle', name: 'Vùng tròn demo', shape: 'CIRCLE',
+      id: 'zone-circle', name: 'Demo circular zone', shape: 'CIRCLE',
       center: { latitude: 10.7769, longitude: 106.7009 }, radiusMeters: 150,
     },
     {
-      id: 'zone-four-points', name: 'Vùng bốn điểm demo', shape: 'QUADRILATERAL',
+      id: 'zone-four-points', name: 'Demo four-point zone', shape: 'QUADRILATERAL',
       vertices: [
         { latitude: 10.775, longitude: 106.699 },
         { latitude: 10.775, longitude: 106.702 },
