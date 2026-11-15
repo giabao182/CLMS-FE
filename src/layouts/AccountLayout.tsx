@@ -6,29 +6,29 @@ import { ButtonLink } from '../components/ui/Button'
 export function AccountLayout() {
   return (
     <div className="account-shell">
-      <a className="skip-link" href="#main-content">Đến nội dung chính</a>
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <aside className="account-intro">
         <Brand />
-        <div className="account-message"><span className="eyebrow">DÀNH CHO PHỤ HUYNH</span>
-          <h2>Kết nối thiết bị.<br />Dõi theo hành trình.</h2>
-          <p>Không gian quản lý thiết bị, vùng cho phép và thông tin giám sát của trẻ.</p>
+        <div className="account-message"><span className="eyebrow">FOR PARENTS</span>
+          <h2>Connect devices.<br />Follow their journey.</h2>
+          <p>A workspace for managing devices, permitted areas and monitoring information for your children.</p>
           <ul className="account-benefits">
-            <li><MapPin aria-hidden="true" />Theo dõi vị trí</li>
-            <li><ShieldCheck aria-hidden="true" />Thiết lập vùng cho phép</li>
-            <li><Radio aria-hidden="true" />Nhận thông tin giám sát</li>
+            <li><MapPin aria-hidden="true" />Location tracking</li>
+            <li><ShieldCheck aria-hidden="true" />Set up geofences</li>
+            <li><Radio aria-hidden="true" />Receive monitoring updates</li>
           </ul>
         </div>
         <p className="muted">CLMS · Children’s Location Monitoring System</p>
       </aside>
       <div className="account-panel">
-        <div className="account-top"><span className="pill">Bản demo giao diện</span><ButtonLink to="/dashboard" variant="secondary">Xem tổng quan demo</ButtonLink></div>
+        <div className="account-top"><span className="pill">Interface demo</span><ButtonLink to="/dashboard" variant="secondary">View demo overview</ButtonLink></div>
         <main id="main-content" tabIndex={-1} className="account-content">
-          <nav className="account-tabs" aria-label="Các màn hình tài khoản">
-            <NavLink to="/login">Đăng nhập</NavLink><NavLink to="/register">Đăng ký</NavLink><NavLink to="/mfa">MFA</NavLink>
+          <nav className="account-tabs" aria-label="Account pages">
+            <NavLink to="/login">Sign in</NavLink><NavLink to="/register">Sign up</NavLink><NavLink to="/mfa">MFA</NavLink>
           </nav>
           <Outlet />
         </main>
-        <footer className="account-footer">Chưa triển khai xác thực hoặc kết nối backend.</footer>
+        <footer className="account-footer">Authentication and backend integration are not implemented.</footer>
       </div>
     </div>
   )

@@ -2,7 +2,7 @@
 export type LocationStatus = 'INSIDE' | 'OUTSIDE' | 'UNKNOWN'
 export type MonitoringStatus = 'ON' | 'OFF'
 
-/** Chuỗi ISO 8601 có múi giờ; hiển thị bằng vi-VN, Asia/Ho_Chi_Minh. */
+/** Chuỗi ISO 8601 có múi giờ; hiển thị bằng en-GB, Asia/Ho_Chi_Minh. */
 export type Timestamp = string
 
 export interface Coordinates {
@@ -80,7 +80,7 @@ export interface TrackingState {
   monitoring: MonitoringStatus
   activeGeofenceId: string | null
   location: LocationAssessment
-  /** Chỉ hiển thị “Vị trí cuối cùng” kèm recordedAt, không dùng để thay UNKNOWN. */
+  /** Chỉ hiển thị “Last known location” kèm recordedAt, không dùng để thay UNKNOWN. */
   lastKnownFix: LocationFix | null
 }
 

@@ -2,6 +2,8 @@
 
 Frontend môn Công nghệ phần mềm nâng cao (CNPMNC), Assignment 3. Website dành cho phụ huynh quản lý liên kết thiết bị với trẻ, theo dõi vị trí, thiết lập vùng cho phép và nhận cảnh báo.
 
+**Ngôn ngữ giao diện: tiếng Anh (English).** Áp dụng cho tất cả màn hình, điều hướng, label, lỗi, thông báo demo và nhãn dữ liệu mock. Tài liệu trao đổi nội bộ có thể viết tiếng Việt. Hai thành viên FE và AI hỗ trợ phải giữ quy ước này khi phát triển feature mới.
+
 Hiện tại là **bộ khung demo**: tám trang placeholder, router và layout dùng chung. Chưa có backend, bản đồ thật, nguồn vị trí, Arduino Cloud/MQTT, đăng nhập, đăng ký hoặc MFA thật. Không có route guard; mọi route đều mở để phát triển. Các trường tài khoản chỉ minh họa input, không gửi hoặc lưu dữ liệu; không nhập thông tin thật. Nhãn trạng thái tại Theo dõi là mẫu component, không phải trạng thái thiết bị.
 
 ## Cài đặt và chạy
@@ -68,8 +70,8 @@ src/
 ## Quy ước nghiệp vụ cho các bước sau
 
 - Giám sát `ON/OFF` độc lập với vị trí `INSIDE/OUTSIDE/UNKNOWN`. Bật giám sát vẫn có thể `UNKNOWN`; tắt giám sát không nói lên nguồn điện hoặc kết nối thiết bị.
-- `INSIDE`: vị trí hợp lệ trong vùng; `OUTSIDE`: vị trí hợp lệ ngoài vùng; `UNKNOWN`: không xác định được vị trí hiện tại. Nhãn luôn kèm chữ/icon, không chỉ có màu. Dùng “Trong vùng”, không dùng “Trẻ đang an toàn”.
-- Dữ liệu cũ phải ghi “Vị trí cuối cùng” kèm timestamp; không xác nhận đó là vị trí hiện tại và chưa đặt ngưỡng thời gian mới.
+- `INSIDE`: vị trí hợp lệ trong vùng, nhãn “Inside zone”; `OUTSIDE`: vị trí hợp lệ ngoài vùng, nhãn “Outside zone”; `UNKNOWN`: không xác định được vị trí hiện tại, nhãn “Unknown”. Giám sát dùng “Monitoring on/off”. Nhãn luôn kèm chữ/icon, không chỉ có màu. Không dùng “Child is safe”.
+- Dữ liệu cũ phải ghi “Last known location” kèm timestamp; không xác nhận đó là vị trí hiện tại và chưa đặt ngưỡng thời gian mới.
 - Phân biệt cảnh báo ra khỏi vùng và gián đoạn giám sát/không có vị trí đáng tin. Không tạo cảnh báo ra khỏi vùng khi giám sát đã tắt.
 - Khi triển khai bật giám sát phải kiểm tra vị trí ngay. Frontend không coi một tọa độ nhận được là bằng chứng `INSIDE`. Xác thực frontend không thay thế phân quyền backend.
 - Hỗ trợ vùng hình tròn bằng tâm/bán kính hoặc vùng khép kín từ bốn điểm khi triển khai S06.
@@ -98,10 +100,10 @@ import { createMockDataset } from '../../shared/mocks/dataset'
 | `LocationAssessment` | `INSIDE/OUTSIDE` cần `fix` và `geofenceId`; `UNKNOWN` có `fix: null` và `reason`; đều có `evaluatedAt` |
 | `MonitoringAlert` | `OUTSIDE` có vị trí/vùng; `MONITORING_INTERRUPTED` có lý do; chung `occurredAt`, `readAt`, `monitoringAtEvent` |
 
-- Thời gian là chuỗi ISO 8601 có múi giờ; tọa độ là `{ latitude, longitude }`, bán kính tính bằng mét. Format ngày giờ bằng `Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', ... })`.
-- Mock dùng mốc cố định `asOf = 2026-11-15T09:00:00+07:00`; mọi kết quả chỉ đúng trong **kịch bản tại mốc demo**. Khi đưa mock lên màn hình, luôn ghi “Dữ liệu mock” và mốc demo; không trình bày như vị trí trực tiếp hôm nay. Không tính độ mới từ `Date.now()` hay tự chốt ngưỡng mất vị trí.
+- Thời gian là chuỗi ISO 8601 có múi giờ; tọa độ là `{ latitude, longitude }`, bán kính tính bằng mét. Format ngày giờ bằng `Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', ... })`; ngôn ngữ hiển thị tiếng Anh, múi giờ vẫn là Việt Nam.
+- Mock dùng mốc cố định `asOf = 2026-11-15T09:00:00+07:00`; mọi kết quả chỉ đúng trong **kịch bản tại mốc demo**. Khi đưa mock lên màn hình, luôn ghi “Mock data” và mốc demo; không trình bày như vị trí trực tiếp hôm nay. Không tính độ mới từ `Date.now()` hay tự chốt ngưỡng mất vị trí.
 - Có năm trẻ: 01 bật/trong vùng, 02 bật/ngoài vùng, 03 bật/không xác định nhưng có vị trí cuối cùng, 04 tắt/không đánh giá vị trí, 05 chưa liên kết. Có thêm thiết bị 05 chưa liên kết; hai vùng và hai loại cảnh báo. Bộ khung hiện chưa đưa các bản ghi này vào trang placeholder.
-- Với trẻ 03, chỉ dùng `lastKnownFix` để ghi “Vị trí cuối cùng” kèm `recordedAt`; giữ `location.status = UNKNOWN`. `NOT_EVALUATED` là chưa đánh giá vị trí, không có nghĩa thiết bị tắt hoặc mất kết nối.
+- Với trẻ 03, chỉ dùng `lastKnownFix` để ghi “Last known location” kèm `recordedAt`; giữ `location.status = UNKNOWN`. `NOT_EVALUATED` là chưa đánh giá vị trí, không có nghĩa thiết bị tắt hoặc mất kết nối.
 - `readAt: null` là chưa đọc. Đánh dấu đã đọc không có nghĩa trẻ đã vào lại vùng hoặc giám sát đã phục hồi. `monitoringAtEvent: ON` ghi bối cảnh lịch sử; không thay đổi khi giám sát hiện tại bị tắt. Mock không tự sinh cảnh báo.
 - `createMockDataset()` trả bản sao riêng. Nếu cần đồng bộ thao tác giữa màn hình trong bước tiếp theo, đưa state lên provider chung; không tạo các bản sao riêng rồi coi chúng là dữ liệu đã đồng bộ. Chưa có persistence hoặc giả lập backend.
 - S04 và S05 dùng cùng quan hệ `Child → DeviceLink → Device/TrackingState`; S06 dùng `Geofence`, S07 dùng `Device/DeviceLink`, S08 dùng `MonitoringAlert`. Đăng nhập/đăng ký/MFA tự làm UI trong `auth/`, không dùng `ParentProfile` như bằng chứng đã xác thực.
