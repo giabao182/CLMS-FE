@@ -50,7 +50,7 @@ src/
     ui/                # Button/ButtonLink, Input, Card, StatusBadge
     ...                # Brand, PageHeader, FeaturePlaceholder
   features/
-    auth/              # S01–S03; AccountPlaceholder dùng tạm cho ba trang
+    auth/              # S01–S03; AuthDemo/authForm dùng chung cho ba trang
     dashboard/         # S04
     tracking/          # S05
     geofences/         # S06

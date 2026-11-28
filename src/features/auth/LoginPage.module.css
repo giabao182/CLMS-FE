@@ -1,0 +1,11 @@
+/* S01-specific styles. Shared auth demo styles live in AuthDemo.module.css. */
+
+.passwordGroup { display: grid; gap: 10px; }
+
+.passwordRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
