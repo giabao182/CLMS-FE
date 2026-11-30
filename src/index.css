@@ -9,19 +9,19 @@
   --font-sans: 'Segoe UI', Roboto, Arial, sans-serif;
   --text-sm: 0.875rem;
   --text-base: 1rem;
-  --text-heading: clamp(1.65rem, 3vw, 2rem);
-  --primary: #2563eb;
-  --primary-hover: #1d4ed8;
-  --primary-soft: #eff6ff;
-  --background: #f8fafc;
+  --text-heading: clamp(2.5rem, 5vw, 4.75rem);
+  --primary: #514080;
+  --primary-hover: #382957;
+  --primary-soft: #eee9fa;
+  --background: #f5f4f0;
   --surface: #fff;
-  --text: #0f172a;
-  --muted: #64748b;
-  --border: #dbe2ec;
+  --text: #19191c;
+  --muted: #666670;
+  --border: #deddd8;
   --inside: #15803d;
   --outside: #dc2626;
   --unknown: #b45309;
-  --radius: 12px;
+  --radius: 18px;
 }
 
 * { box-sizing: border-box; }

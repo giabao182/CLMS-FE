@@ -79,7 +79,7 @@ export function MfaPage() {
 
   return (
     <>
-      <PageHeader code="S03" title="Two-step verification" description="An additional verification step for your parent account." />
+      <PageHeader code="S03" title="Two-step verification" description="Verify your account to continue." />
 
       <DemoNote>Demo only: two-step verification is not implemented. No code is sent or checked, and how codes are delivered has not been decided. Do not enter a real code.</DemoNote>
 

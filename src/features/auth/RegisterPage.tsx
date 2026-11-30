@@ -90,7 +90,7 @@ export function RegisterPage() {
 
   return (
     <>
-      <PageHeader code="S02" title="Sign up" description="Create a parent account to get started with CLMS." />
+      <PageHeader code="S02" title="Sign up" description="Get started with CLMS." />
 
       <DemoNote>Demo only: sign-up is not implemented. No account is created and details are not sent or stored. Do not enter real personal information.</DemoNote>
 

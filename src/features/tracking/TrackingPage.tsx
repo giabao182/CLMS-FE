@@ -105,7 +105,7 @@ export function TrackingPage() {
       <PageHeader
         code="S05"
         title="Tracking map"
-        description="Track device monitoring status, evaluated location, and permitted geofence boundaries."
+        description="Locations, devices and monitoring."
         action={
           <ButtonLink to="/geofences">
             <Settings2 size={18} aria-hidden="true" />
@@ -160,7 +160,7 @@ export function TrackingPage() {
                   <div>
                     <h2>Schematic coordinate plot</h2>
                     <p>
-                      Demo geometry only — no live map tiles, GPS stream, or automatic freshness threshold.
+                      Demo coordinates · not a live map.
                     </p>
                   </div>
                   <span className={styles.boundsTag}>{projector.boundsLabel}</span>

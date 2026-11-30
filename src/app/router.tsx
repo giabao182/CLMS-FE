@@ -12,6 +12,7 @@ import { DevicesPage } from '../features/devices/DevicesPage'
 import { AlertsPage } from '../features/alerts/AlertsPage'
 import { NotFoundPage } from '../features/not-found/NotFoundPage'
 import { pageTitles } from './navigation'
+import { PresentationMotion } from '../components/PresentationMotion'
 
 function RouteAccessibility() {
   const { pathname } = useLocation()
@@ -27,6 +28,7 @@ export function AppRouter() {
   return (
     <BrowserRouter>
       <RouteAccessibility />
+      <PresentationMotion />
       <Routes>
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route element={<AccountLayout />}>

@@ -107,6 +107,11 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
+  transition: transform .35s cubic-bezier(.22, 1, .36, 1), box-shadow .35s;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .childCard:hover { transform: translateY(-4px); box-shadow: 0 16px 40px #2820320b; }
 }
 
 .childHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

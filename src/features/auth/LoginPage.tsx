@@ -85,7 +85,7 @@ export function LoginPage() {
 
   return (
     <>
-      <PageHeader code="S01" title="Sign in" description="Access your parent workspace to manage devices and monitoring." />
+      <PageHeader code="S01" title="Sign in" description="Welcome back." />
 
       <DemoNote>Demo only: sign-in is not implemented. Details are not sent, checked or stored. Do not enter a real email or password.</DemoNote>
 

@@ -48,7 +48,7 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader code="S04" title="Children overview"
-        description="View your children, linked devices and monitoring information in one place."
+        description="Your family at a glance."
         action={<ButtonLink to="/tracking"><MapPin size={18} aria-hidden="true" />Open tracking map</ButtonLink>} />
 
       <div className={styles.toolbar}>

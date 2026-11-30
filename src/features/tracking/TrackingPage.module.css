@@ -1,5 +1,12 @@
 /* S05 Tracking map styles */
 
+.mapCard, .detailCard { animation: tracking-enter .7s cubic-bezier(.22, 1, .36, 1) both; }
+.detailCard { animation-delay: .1s; }
+@keyframes tracking-enter {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(300px, 0.9fr);
@@ -38,8 +45,8 @@
 .canvasWrap {
   position: relative;
   border: 1px solid var(--border);
-  border-radius: 10px;
-  background: #f8fafc;
+  border-radius: 16px;
+  background: #f5f4f0;
   overflow: hidden;
 }
 
@@ -125,13 +132,14 @@
   min-height: 54px;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 14px;
   background: var(--surface);
   color: var(--text);
   text-align: left;
   cursor: pointer;
   display: grid;
   gap: 4px;
+  transition: background .25s, border-color .25s, box-shadow .25s;
 }
 
 .childButton:hover {
@@ -142,6 +150,7 @@
 .childButtonSelected {
   border-color: var(--primary);
   background: var(--primary-soft);
+  box-shadow: inset 3px 0 0 var(--primary);
 }
 
 .childButtonName {

@@ -199,7 +199,7 @@ export function GeofencesPage() {
       <PageHeader
         code="S06"
         title="Geofences"
-        description="Configure permitted circular and four-point areas used for monitoring."
+        description="Create and manage permitted areas."
         action={
           <ButtonLink to="/tracking" variant="secondary">
             <ArrowLeft size={18} aria-hidden="true" />

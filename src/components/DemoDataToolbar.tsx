@@ -42,9 +42,8 @@ export function DemoDataToolbar({
         <p className={styles.mockText}>
           <Database size={16} aria-hidden="true" />
           <span>
-            <strong>Mock data</strong> · demo scenario as of{' '}
-            <time dateTime={asOf}>{formatTime(asOf)}</time>. Data is not live and does not sync
-            between screens.{extraNote ? ` ${extraNote}` : ''}
+            <strong>Mock data</strong> · <time dateTime={asOf}>{formatTime(asOf)}</time>
+            {' '}· Local preview only
           </span>
         </p>
         {onReset && isModified && (
@@ -59,7 +58,9 @@ export function DemoDataToolbar({
         )}
       </div>
 
-      <fieldset className={styles.stateControl}>
+      <details className="demo-controls">
+        <summary>Demo controls</summary>
+        <fieldset className={styles.stateControl}>
         <legend>
           <FlaskConical size={14} aria-hidden="true" />
           Preview data state
@@ -78,7 +79,9 @@ export function DemoDataToolbar({
             </label>
           ))}
         </div>
-      </fieldset>
+        </fieldset>
+        {extraNote && <p className="muted">{extraNote}</p>}
+      </details>
     </div>
   )
 }
