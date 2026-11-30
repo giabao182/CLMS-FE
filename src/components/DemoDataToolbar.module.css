@@ -1,0 +1,177 @@
+/* Shared demo toolbar and data-state feedback cards for S05–S08. */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 12px 18px;
+  margin-bottom: 24px;
+}
+
+.mockBanner {
+  flex: 1 1 360px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #78350f;
+  font-size: 0.8125rem;
+}
+
+.mockText {
+  flex: 1 1 260px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.mockText svg {
+  margin-top: 2px;
+}
+
+.resetButton.resetButton {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 0.8125rem;
+}
+
+.stateControl {
+  flex: 0 1 auto;
+  margin: 0;
+  padding: 6px 12px 10px;
+  border: 1px dashed #94a3b8;
+  border-radius: 8px;
+  min-width: 0;
+}
+
+.stateControl legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #475569;
+}
+
+.stateOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.stateOption {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.stateOption input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.loadingWrap > p {
+  margin-bottom: 14px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.skeletonGrid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.skeletonCard {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-height: 180px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.skeletonCard span {
+  height: 14px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #eef2f7 25%, #e2e8f0 50%, #eef2f7 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+.skeletonCard span:first-child {
+  width: 55%;
+  height: 18px;
+}
+
+.skeletonCard span:nth-child(2) {
+  width: 82%;
+}
+
+.skeletonCard span:nth-child(3) {
+  width: 44%;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeletonCard span {
+    animation: none;
+  }
+}
+
+.stateCard {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  max-width: 660px;
+}
+
+.stateCard p {
+  color: #475569;
+  font-size: var(--text-sm);
+}
+
+.simulatedNote {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-style: italic;
+}
+
+.errorIcon {
+  color: var(--outside);
+}
+
+.emptyIcon {
+  color: var(--primary);
+}
+
+@media (max-width: 760px) {
+  .skeletonGrid {
+    grid-template-columns: 1fr;
+  }
+}

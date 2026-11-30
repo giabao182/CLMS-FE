@@ -1,0 +1,323 @@
+/* S05 Tracking map styles */
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(300px, 0.9fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.mapCard {
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.mapHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.mapHeader p {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.boundsTag {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #475569;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.75rem;
+}
+
+.canvasWrap {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #f8fafc;
+  overflow: hidden;
+}
+
+.svgCanvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.markerGroup {
+  cursor: pointer;
+}
+
+.markerGroup:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  font-size: 0.8125rem;
+  color: #475569;
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.swatchZone,
+.swatchInside,
+.swatchOutside,
+.swatchLastKnown {
+  width: 14px;
+  height: 14px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.swatchZone {
+  border-radius: 4px;
+  border: 2px dashed var(--primary);
+  background: rgba(37, 99, 235, 0.12);
+}
+
+.swatchInside {
+  border-radius: 999px;
+  background: var(--inside);
+}
+
+.swatchOutside {
+  border-radius: 999px;
+  background: var(--outside);
+}
+
+.swatchLastKnown {
+  border-radius: 999px;
+  border: 2px dashed var(--unknown);
+  background: #fffbeb;
+}
+
+.selectorTitle {
+  margin-bottom: 10px;
+}
+
+.childTabs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 8px;
+}
+
+.childButton {
+  width: 100%;
+  min-height: 54px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  display: grid;
+  gap: 4px;
+}
+
+.childButton:hover {
+  border-color: var(--primary);
+  background: var(--background);
+}
+
+.childButtonSelected {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.childButtonName {
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+
+.childButtonMeta {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.detailCard {
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.detailHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.deviceBlock {
+  display: grid;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.deviceTitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.deviceTitle svg {
+  color: var(--muted);
+}
+
+.serial {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #f1f5f9;
+  color: #475569;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.facts > div {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--text);
+}
+
+.mono {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+.ruleNote {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--background);
+  color: #475569;
+  font-size: 0.8125rem;
+}
+
+.lastKnownBox {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--unknown);
+  border-radius: 0 8px 8px 0;
+  background: #fffbeb;
+  font-size: 0.8125rem;
+}
+
+.alertBox {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 0.8125rem;
+}
+
+.alertBox a {
+  margin-left: auto;
+  font-weight: 600;
+  color: #991b1b;
+}
+
+.actionsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.actionNotice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: var(--primary-soft);
+  color: #1e40af;
+  font-size: 0.8125rem;
+}
+
+.actionNotice svg {
+  margin-top: 2px;
+}
+
+.unlinkedBox {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-sm);
+}
+
+.referenceNote {
+  margin-top: 6px;
+}
+
+@media (max-width: 1040px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .facts > div {
+    grid-template-columns: 104px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
