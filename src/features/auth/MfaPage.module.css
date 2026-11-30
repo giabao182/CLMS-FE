@@ -1,0 +1,13 @@
+/* S03-specific styles. Shared auth demo styles live in AuthDemo.module.css. */
+
+.intro { color: #475569; font-size: var(--text-sm); }
+
+.codeGroup { display: grid; gap: 10px; justify-items: start; }
+
+.codeGroup > :first-child { width: 100%; }
+
+.codeInput {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 1.25rem;
+  letter-spacing: 0.2em;
+}
