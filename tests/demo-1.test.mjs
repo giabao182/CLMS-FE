@@ -14,12 +14,12 @@ test('freshness never promotes missing, stale or inconsistent GPS into a current
   const alert = { id: 'episode', childId: 'child', location }
   const data = { location, locationStatus: 'FRESH', snapshot: { monitoringEnabled: true, result: 'OUTSIDE', activeAlert: alert } }
   assert.equal(locationView(data, now, false).result, 'OUTSIDE')
-  assert.equal(locationView(data, now + 1, false).result, 'UNKNOWN')
+  assert.equal(locationView({ ...data, locationStatus: 'LAST_KNOWN' }, now + 1, false).result, 'UNKNOWN')
   assert.equal(locationView(data, now, true).alert, null)
   assert.equal(locationView({ ...data, consistent: false }, now, false).result, 'UNKNOWN')
   assert.equal(locationView({ ...data, consistent: false }, now, false).alert, null)
   assert.equal(locationView({ ...data, location: null }, now, false).result, 'UNKNOWN')
-  assert.equal(locationView(data, now - 6000, false).result, 'UNKNOWN')
+  assert.equal(locationView(data, now - 6000, false).result, 'OUTSIDE')
   assert.equal(locationView({ ...data, snapshot: { ...data.snapshot, monitoringEnabled: false } }, now, false).result, null)
   assert.equal(data.location, location)
   const freshLocation = { lat: 10, lon: 106, updatedAt: new Date(now + 180).toISOString() }
@@ -39,7 +39,7 @@ test('shows the result and alert returned by a monitoring write before refreshin
   assert.equal(locationView(data, now, false).result, 'OUTSIDE')
   assert.equal(locationView(data, now, false).alert?.id, 'episode')
   assert.equal(locationView(data, now, true).result, 'UNKNOWN')
-  assert.equal(locationView(data, now + 5001, false).result, 'UNKNOWN')
+  assert.equal(locationView(data, now + 2000, false).result, 'UNKNOWN')
 })
 
 test('an expired server position stays last known even when the browser clock is behind', () => {
@@ -51,8 +51,16 @@ test('an expired server position stays last known even when the browser clock is
 })
 
 test('renders the saved polygon along the shortest longitude displacement for every edge', () => {
-  const [west, , east] = mapProjection([], polygon([[0, 0], [100, 10], [-160, 0], [100, -10]]).points).boundary
+  const points = polygon([[0, 0], [100, 10], [-160, 0], [100, -10]]).points
+  const [west, , east] = mapProjection([], points).projectPath(points)
   assert.ok(east.x > west.x)
+})
+
+test('draws a perimeter-ordered date-line draft as a short continuous path in a world viewport', () => {
+  const points = polygon([[179, 0], [-179, 0], [-179, 1], [179, 1]]).points
+  const [west, east] = mapProjection([]).projectPath(points)
+  assert.ok(east.x > west.x)
+  assert.ok(east.x - west.x < 10)
 })
 
 test('HTTP requests preserve same-origin cookies, handle 204 and expire only protected sessions', async () => {
@@ -211,7 +219,7 @@ test('child mutations apply authoritative server responses immediately and surfa
   assert.equal(saveOutcome, 'saved_unverified')
   assert.deepEqual(controller.getSnapshot().data?.snapshot.geofence, nextPolygon)
   assert.equal(controller.getSnapshot().data?.consistent, false)
-  assert.equal(locationView(controller.getSnapshot().data, now, false).result, 'UNKNOWN')
+  assert.equal(locationView(controller.getSnapshot().data, now, Boolean(controller.getSnapshot().readError)).result, 'UNKNOWN')
   controller.stop()
 })
 

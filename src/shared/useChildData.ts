@@ -1,20 +1,21 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { createChildController } from './childController'
+import { childRefreshIntervalMs } from './locationView'
 
-export function useChildData(id: string, poll: boolean) {
+export function useChildData(id: string) {
   const controller = useMemo(() => createChildController(id), [id])
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot)
 
   useEffect(() => {
     controller.start()
     const initial = window.setTimeout(() => void controller.refresh(), 0)
-    const timer = poll ? window.setInterval(() => void controller.refresh(), 2000) : undefined
+    const timer = window.setInterval(() => void controller.refresh(), childRefreshIntervalMs)
     return () => {
       window.clearTimeout(initial)
       window.clearInterval(timer)
       controller.stop()
     }
-  }, [controller, poll])
+  }, [controller])
 
   return {
     ...snapshot,

@@ -71,8 +71,8 @@ export function GeofenceEditor({ geofence, location, fresh, busy, onInvalid, onS
         <CoordinateMap
           location={location}
           fresh={fresh}
-          geofence={draft?.type === 'CIRCLE' ? draft : geofence}
-          focusPoint={coordinate ?? parsedPoints.find((point) => point !== null) ?? undefined}
+          geofence={geofence}
+          draftCircle={draft?.type === 'CIRCLE' ? draft : undefined}
           draftPoints={type === 'POLYGON' ? parsedPoints : (!draft && coordinate ? [coordinate] : [])}
           showDraftPath={type === 'POLYGON'}
           disabled={busy}

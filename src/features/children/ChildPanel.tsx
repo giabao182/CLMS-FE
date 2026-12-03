@@ -15,7 +15,7 @@ import type { ChildPage } from './ChildWorkspace'
 import styles from './ChildPanel.module.css'
 
 export function ChildPanel({ id, page }: { id: string; page: ChildPage }) {
-  const resource = useChildData(id, page === 'tracking' || page === 'alerts')
+  const resource = useChildData(id)
   const session = useSession()
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
@@ -93,11 +93,11 @@ export function ChildPanel({ id, page }: { id: string; page: ChildPage }) {
   const data = resource.data
   if (!data) return <Card><p role="alert">{resource.readError || resource.actionError || 'Child details are unavailable.'}</p>
     {!resource.unavailable && <Button onClick={() => void resource.refresh(true)}>Try again</Button>}</Card>
-  const view = locationView(data, Math.max(now, resource.fetchedAt), Boolean(resource.readError))
+  const view = locationView(data, Math.max(now, resource.fetchedAt, data.monitoringWriteAt ?? 0), Boolean(resource.readError))
   const path = (route: string) => `${route}?child=${encodeURIComponent(id)}`
   const activeActionError = formError || resource.actionError
 
-  return <div className="child-workspace" aria-busy={resource.busy}>
+  return <section className={styles.workspace} aria-label="Selected child" aria-busy={resource.busy}>
     {resource.readError && <Card><p role="alert">{resource.readError}</p><Button variant="secondary" disabled={resource.busy} onClick={() => void resource.refresh(true)}>Refresh</Button></Card>}
     {activeActionError && <p role="alert" className="field-error">{activeActionError}</p>}
     {notice && <p role="status">{notice}</p>}
@@ -107,7 +107,7 @@ export function ChildPanel({ id, page }: { id: string; page: ChildPage }) {
         {view.result && <StatusBadge kind="location" status={view.result} />}</div>
       {!view.result && <p className="muted">Location assessment is off.</p>}
       {view.result === 'UNKNOWN' && <p role="status">{!view.consistent && !resource.readError ? 'Location updated while reading. Refreshing to verify assessment.' : 'Current position cannot be determined from trustworthy fresh data.'}</p>}
-      {data.location ? <div className="last-location"><strong>{view.fresh ? 'Current location' : 'Last known location'}</strong>
+      {data.location ? <div className={view.fresh ? styles.currentLocation : styles.lastLocation}><strong>{view.fresh ? 'Current location' : 'Last known location'}</strong>
         <p>{data.location.lat}, {data.location.lon}</p><time dateTime={data.location.updatedAt}>{formatTimestamp(data.location.updatedAt)}</time>
       </div> : <p>No location has been received.</p>}
       {page === 'tracking' && <CoordinateMap location={data.location} fresh={view.fresh} geofence={data.snapshot.geofence} />}
@@ -188,5 +188,5 @@ export function ChildPanel({ id, page }: { id: string; page: ChildPage }) {
       {page !== 'geofences' && <Link to={path('/geofences')}>Geofence</Link>}
       {page !== 'alerts' && <Link to={path('/alerts')}>Current alert</Link>}
     </nav>
-  </div>
+  </section>
 }

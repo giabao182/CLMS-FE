@@ -1,16 +1,11 @@
 import type { ChildData } from './api/types'
 
-const freshnessWindowMs = 5000
-
-function withinFreshnessWindow(age: number) {
-  return age >= 0 && age <= freshnessWindowMs
-}
+export const childRefreshIntervalMs = 2000
 
 export function locationView(data: ChildData, now: number, connectionFailed: boolean) {
-  const timestamp = data.location ? Date.parse(data.location.updatedAt) : NaN
-  const fresh = !connectionFailed && data.locationStatus === 'FRESH' && withinFreshnessWindow(now - timestamp)
+  const fresh = !connectionFailed && data.location !== null && data.locationStatus === 'FRESH'
   const consistent = data.consistent !== false
-  const recentWrite = data.monitoringWriteAt !== undefined && withinFreshnessWindow(now - data.monitoringWriteAt)
+  const recentWrite = data.monitoringWriteAt !== undefined && now - data.monitoringWriteAt < childRefreshIntervalMs
   const verified = !connectionFailed && (recentWrite || (consistent && fresh))
   const result = data.snapshot.monitoringEnabled
     ? verified ? data.snapshot.result ?? 'UNKNOWN' : 'UNKNOWN'
