@@ -1,4 +1,4 @@
-import type { Account, ChildProfile } from './types'
+import type { Account, ChildLocationReport, ChildProfile, Pairing } from './types'
 
 export class ApiError extends Error {
   readonly status: number
@@ -77,4 +77,17 @@ export const api = {
   child: (id: string, signal?: AbortSignal) => requestChild(id, 'GET', undefined, signal),
   renameChild: (id: string, displayName: string, signal?: AbortSignal) =>
     requestChild(id, 'PATCH', { displayName }, signal),
+  async pairing(id: string, signal?: AbortSignal) {
+    const { pairing } = await request<{ pairing: Pairing | null }>(`${childPath(id)}/pairing`, 'GET', undefined, signal)
+    return pairing
+  },
+  async pair(id: string, code: string, signal?: AbortSignal) {
+    const { pairing } = await request<{ pairing: Pairing }>(`${childPath(id)}/pairing`, 'POST', { code }, signal)
+    return pairing
+  },
+  async location(id: string, signal?: AbortSignal) {
+    const report = await request<ChildLocationReport>(`${childPath(id)}/location`, 'GET', undefined, signal)
+    if (report.childId !== id) throw new Error('Mismatched child response')
+    return report
+  },
 }

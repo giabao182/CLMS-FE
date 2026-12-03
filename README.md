@@ -4,7 +4,7 @@ Frontend môn Công nghệ phần mềm nâng cao (CNPMNC), Assignment 3. Websit
 
 **Ngôn ngữ giao diện: tiếng Anh (English).** Áp dụng cho tất cả màn hình, điều hướng, label, lỗi, thông báo demo và nhãn dữ liệu mock. Tài liệu trao đổi nội bộ có thể viết tiếng Việt. Hai thành viên FE và AI hỗ trợ phải giữ quy ước này khi phát triển feature mới.
 
-SCRUM-13 connects the account and child profile screens to the Demo 1 backend. Use fictitious accounts. The integrated website exposes sign-up, sign-in, the protected overview and child profiles, and sign-out. Source components for the remaining Demo 1 screens are available for later integration.
+The Demo 1 website connects sign-up, sign-in, sign-out, and the protected children overview to the parent API. From a child profile, a parent can edit the display name, pair a prepared Arduino device, and see GPS on a coordinate map. Use fictitious accounts.
 
 ## Cài đặt và chạy
 
@@ -17,15 +17,18 @@ npm run dev
 
 Open the printed Vite URL using `localhost`, normally `http://localhost:5173`. Vite forwards `/auth` and `/children` to the loopback backend. Set `CLMS_API_TARGET` if the backend uses a different port. Register two fictitious parents and follow the parent repository's Demo 1 parent API handoff to seed their child profiles. The cookie session is verified when opening the overview or a child profile.
 
+Follow the [Demo 1 parent API handoff](https://github.com/DuyTuong101/clms-child-location-monitoring-system/blob/main/docs/api/demo-1-parent-api.md#prepare-and-pair-the-phone) to prepare the device and issue its single-use pairing code. Open the intended child profile, confirm the physical device, and redeem the code. The map uses the latest accepted Cloud timestamp. It keeps the point and timestamp under **Last known location** when GPS expires.
+
 ```powershell
 npm run lint
 npm run build
 node --test tests/demo-1.test.mjs
 $env:CLMS_TEST_BACKEND_DIR = (Resolve-Path '..\backend').Path
 node tests/smoke-scrum-13.mjs
+node tests/smoke-scrum-14.mjs
 ```
 
-`build` typechecks the app and writes `dist/`. The browser smoke requires a compiled backend and Chrome. Set `CLMS_TEST_CHROME` if Chrome is installed elsewhere. The smoke starts isolated loopback processes and uses a temporary SQLite database. A deployed build needs same-origin API forwarding and an SPA fallback for UI routes.
+`build` typechecks the app and writes `dist/`. The browser smoke tests require a compiled backend and Chrome. Set `CLMS_TEST_CHROME` if Chrome is installed elsewhere. Each suite starts isolated loopback processes and uses a temporary SQLite database. The SCRUM-14 suite sends controlled reports through the existing Arduino webhook. A deployed build needs same-origin API forwarding and an SPA fallback for UI routes.
 
 ## Demo 1 routes
 
