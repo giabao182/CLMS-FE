@@ -4,41 +4,37 @@ Frontend môn Công nghệ phần mềm nâng cao (CNPMNC), Assignment 3. Websit
 
 **Ngôn ngữ giao diện: tiếng Anh (English).** Áp dụng cho tất cả màn hình, điều hướng, label, lỗi, thông báo demo và nhãn dữ liệu mock. Tài liệu trao đổi nội bộ có thể viết tiếng Việt. Hai thành viên FE và AI hỗ trợ phải giữ quy ước này khi phát triển feature mới.
 
-Hiện tại là **bộ khung demo**: tám trang placeholder, router và layout dùng chung. Chưa có backend, bản đồ thật, nguồn vị trí, Arduino Cloud/MQTT, đăng nhập, đăng ký hoặc MFA thật. Không có route guard; mọi route đều mở để phát triển. Các trường tài khoản chỉ minh họa input, không gửi hoặc lưu dữ liệu; không nhập thông tin thật. Nhãn trạng thái tại Theo dõi là mẫu component, không phải trạng thái thiết bị.
+SCRUM-13 connects the account and child profile screens to the Demo 1 backend. Use fictitious accounts. The integrated website exposes sign-up, sign-in, the protected overview and child profiles, and sign-out. Source components for the remaining Demo 1 screens are available for later integration.
 
 ## Cài đặt và chạy
 
-Dùng Node.js 24 và npm 11 (môi trường bàn giao: Node 24.21.0, npm 11.19.0).
+Use Node.js 24 and npm 11 for the frontend. Start the backend using its checkout instructions before starting Vite.
 
 ```powershell
 npm ci
 npm run dev
 ```
 
-Mở URL Vite in ra trong terminal (thường là http://localhost:5173). `/` chuyển tới `/dashboard` cho demo, không yêu cầu đăng nhập.
+Open the printed Vite URL using `localhost`, normally `http://localhost:5173`. Vite forwards `/auth` and `/children` to the loopback backend. Set `CLMS_API_TARGET` if the backend uses a different port. Register two fictitious parents and follow the parent repository's Demo 1 parent API handoff to seed their child profiles. The cookie session is verified when opening the overview or a child profile.
 
 ```powershell
 npm run lint
 npm run build
-npm run preview
+node --test tests/demo-1.test.mjs
+$env:CLMS_TEST_BACKEND_DIR = (Resolve-Path '..\backend').Path
+node tests/smoke-scrum-13.mjs
 ```
 
-`build` kiểm tra TypeScript và tạo `dist/`. `preview` xem bản build tại URL trong terminal. Khi deploy, hosting phải fallback các URL ứng dụng về `index.html` để mở trực tiếp hoặc tải lại route con (BrowserRouter). Không dùng preview server làm production server.
+`build` typechecks the app and writes `dist/`. The browser smoke requires a compiled backend and Chrome. Set `CLMS_TEST_CHROME` if Chrome is installed elsewhere. The smoke starts isolated loopback processes and uses a temporary SQLite database. A deployed build needs same-origin API forwarding and an SPA fallback for UI routes.
 
-## Route và phân công
+## Demo 1 routes
 
-| Màn hình | Route | Phụ trách | Feature |
-| --- | --- | --- | --- |
-| S01 Đăng nhập | `/login` | Thành viên cùng nhóm | `auth/LoginPage.tsx` |
-| S02 Đăng ký | `/register` | Thành viên cùng nhóm | `auth/RegisterPage.tsx` |
-| S03 MFA | `/mfa` | Thành viên cùng nhóm | `auth/MfaPage.tsx` |
-| S04 Tổng quan các trẻ | `/dashboard` | Thành viên cùng nhóm | `dashboard/` |
-| S05 Bản đồ theo dõi | `/tracking` | Bảo | `tracking/` |
-| S06 Thiết lập vùng | `/geofences` | Bảo | `geofences/` |
-| S07 Liên kết thiết bị | `/devices` | Bảo | `devices/` |
-| S08 Cảnh báo | `/alerts` | Bảo | `alerts/` |
-
-Sidebar có Tổng quan, Theo dõi, Thiết bị, Cảnh báo. Thiết lập vùng mở từ Theo dõi, không có mục sidebar riêng. Route không khớp hiển thị trang 404 có liên kết về tổng quan. Header có liên kết mở các trang tài khoản; tab tài khoản cho phép xem đủ S01–S03.
+| Screen | Route |
+| --- | --- |
+| Sign in | `/login` |
+| Sign up | `/register` |
+| Children overview | `/dashboard` |
+| Child profile | `/dashboard/children/:childId` |
 
 ## Tổ chức và cách chia việc
 

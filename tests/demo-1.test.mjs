@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { api, ApiError } from '../src/shared/api/client.ts'
+import { createSessionController } from '../src/shared/sessionController.ts'
+
+const childA = { id: 'a', displayName: 'Demo Child A' }
+const childB = { id: 'b', displayName: 'Demo Child B' }
+
+function deferred() {
+  let resolve, reject
+  const promise = new Promise((done, fail) => { resolve = done; reject = fail })
+  return { promise, resolve, reject }
+}
+
+test('parent API uses relative same-origin requests and only sends the new display name in a PATCH', async () => {
+  const originalFetch = globalThis.fetch
+  const requests = []
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, ...options })
+    if (options.method === 'POST') return new Response(null, { status: 204 })
+    return Response.json({ ...childA, id: 'a/b?', displayName: 'Renamed' })
+  }
+  try {
+    const renamed = await api.renameChild('a/b?', 'Renamed')
+    assert.equal(renamed.displayName, 'Renamed')
+    assert.equal(await api.logout(), undefined)
+    assert.deepEqual(requests.map(({ url, method, credentials, cache }) => ({ url, method, credentials, cache })), [
+      { url: '/children/a%2Fb%3F', method: 'PATCH', credentials: 'same-origin', cache: 'no-store' },
+      { url: '/auth/logout', method: 'POST', credentials: 'same-origin', cache: 'no-store' },
+    ])
+    assert.deepEqual(JSON.parse(requests[0].body), { displayName: 'Renamed' })
+    assert.equal(requests[1].body, undefined)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('signing in as a new parent clears the previous profiles when the new session cannot be verified', async () => {
+  const replies = [[childA], new ApiError(500), new ApiError(500), [childB]]
+  const session = createSessionController({
+    loadChildren: async () => {
+      const reply = replies.shift()
+      if (reply instanceof Error) throw reply
+      return reply
+    },
+  })
+  await session.establish()
+  await assert.rejects(session.refresh(), { status: 500 })
+  assert.deepEqual(session.getSnapshot(), { phase: 'authenticated', children: [childA] })
+  await assert.rejects(session.establish(), { status: 500 })
+  assert.deepEqual(session.getSnapshot(), { phase: 'error', children: [] })
+  await session.establish()
+  assert.deepEqual(session.getSnapshot(), { phase: 'authenticated', children: [childB] })
+})
+
+test('an older request cannot clear the newer parent session', async () => {
+  const first = deferred()
+  const replies = [first.promise, Promise.resolve([childB])]
+  const session = createSessionController({ loadChildren: () => replies.shift() })
+  const oldCheck = session.establish()
+  const oldFailure = assert.rejects(oldCheck, { name: 'AbortError' })
+  await session.establish()
+  first.reject(new ApiError(401))
+  await oldFailure
+  assert.deepEqual(session.getSnapshot(), { phase: 'authenticated', children: [childB] })
+})
+
+test('a protected 401 expires the session while wrong sign-in credentials stay in the form', async () => {
+  const originalFetch = globalThis.fetch
+  const originalWindow = globalThis.window
+  const browser = new EventTarget()
+  let expired = 0
+  browser.addEventListener('clms-session-expired', () => { expired++ })
+  globalThis.window = browser
+  globalThis.fetch = async () => Response.json({ statusCode: 401 }, { status: 401 })
+  try {
+    await assert.rejects(api.login('parent@example.test', 'invalid-password'), { status: 401 })
+    assert.equal(expired, 0)
+    await assert.rejects(api.children(), { status: 401 })
+    assert.equal(expired, 1)
+  } finally {
+    globalThis.fetch = originalFetch
+    globalThis.window = originalWindow
+  }
+})

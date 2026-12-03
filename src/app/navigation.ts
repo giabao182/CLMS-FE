@@ -1,14 +1,18 @@
-import { Bell, LayoutDashboard, MapPin, Smartphone } from 'lucide-react'
+import { LayoutDashboard } from 'lucide-react'
 
 export const navigation = [
   { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
-  { to: '/tracking', label: 'Tracking', icon: MapPin },
-  { to: '/devices', label: 'Devices', icon: Smartphone },
-  { to: '/alerts', label: 'Alerts', icon: Bell },
 ]
 
-export const pageTitles: Record<string, string> = {
-  '/login': 'Sign in', '/register': 'Sign up', '/mfa': 'Two-step verification',
-  '/dashboard': 'Children overview', '/tracking': 'Tracking map',
-  '/geofences': 'Geofences', '/devices': 'Device linking', '/alerts': 'Alerts',
+const pageTitles: Record<string, string> = {
+  '/login': 'Sign in',
+  '/register': 'Sign up',
+  '/dashboard': 'Children overview',
+}
+
+export const childProfilePath = (id: string) => `/dashboard/children/${encodeURIComponent(id)}`
+
+export function pageTitle(pathname: string) {
+  if (/^\/dashboard\/children\/[^/]+\/?$/.test(pathname)) return 'Child profile'
+  return pageTitles[pathname] ?? 'Page not found'
 }

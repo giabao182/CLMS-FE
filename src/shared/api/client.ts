@@ -1,0 +1,80 @@
+import type { Account, ChildProfile } from './types'
+
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(status: number) {
+    super(`API request failed (${status})`)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
+export function errorText(error: unknown): string {
+  if (error instanceof ApiError) {
+    const messages: Record<number, string> = {
+      400: 'Check the supplied fields.',
+      401: 'Your session has ended. Please sign in again.',
+      403: 'The server refused this write. Open the website on localhost.',
+      404: 'This child profile is unavailable for your account.',
+    }
+    return messages[error.status] ?? 'The server could not complete the request. Please try again.'
+  }
+  return 'Cannot reach the server. Check your connection and try again.'
+}
+
+let authEpoch = 0
+
+const childPath = (id: string) => `/children/${encodeURIComponent(id)}`
+
+async function request<T>(
+  path: string, method = 'GET', body?: unknown, signal?: AbortSignal, protectedRequest = true,
+): Promise<T> {
+  const requestEpoch = authEpoch
+  const response = await fetch(path, {
+    method,
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.any([AbortSignal.timeout(10000), ...(signal ? [signal] : [])]),
+  })
+  if (!response.ok) {
+    if (response.status === 401 && protectedRequest && !signal?.aborted && requestEpoch === authEpoch) {
+      window.dispatchEvent(new Event('clms-session-expired'))
+    }
+    throw new ApiError(response.status)
+  }
+  if (response.status === 204) return undefined as T
+  return response.json() as Promise<T>
+}
+
+async function requestChild(id: string, method: 'GET' | 'PATCH', body?: { displayName: string }, signal?: AbortSignal) {
+  const profile = await request<ChildProfile>(childPath(id), method, body, signal)
+  if (profile.id !== id) throw new Error('Mismatched child response')
+  return profile
+}
+
+export const api = {
+  register: (email: string, password: string, signal?: AbortSignal) =>
+    request<Account>('/auth/register', 'POST', { email, password }, signal, false),
+  async login(email: string, password: string, signal?: AbortSignal): Promise<Account> {
+    const account = await request<Account>('/auth/login', 'POST', { email, password }, signal, false)
+    authEpoch++
+    window.dispatchEvent(new Event('clms-session-changed'))
+    return account
+  },
+  async logout(): Promise<void> {
+    try {
+      await request<void>('/auth/logout', 'POST')
+      authEpoch++
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) authEpoch++
+      throw error
+    }
+  },
+  children: (signal?: AbortSignal) => request<ChildProfile[]>('/children', 'GET', undefined, signal),
+  child: (id: string, signal?: AbortSignal) => requestChild(id, 'GET', undefined, signal),
+  renameChild: (id: string, displayName: string, signal?: AbortSignal) =>
+    requestChild(id, 'PATCH', { displayName }, signal),
+}

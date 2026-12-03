@@ -1,0 +1,57 @@
+import { useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { Navigate, Outlet, useLocation } from 'react-router'
+import { useSession } from '../shared/sessionContext'
+import { Card } from '../components/ui/Card'
+import { Button } from '../components/ui/Button'
+
+export function SessionGuard() {
+  const { key } = useLocation()
+  return <CheckedPage key={key} />
+}
+
+function CheckedPage() {
+  const { phase, refresh } = useSession()
+  const [status, setStatus] = useState<'checking' | 'ready' | 'error'>('checking')
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    let current = true
+    const recheck = () => {
+      setStatus('checking')
+      setAttempt((value) => value + 1)
+    }
+    const onHide = (event: PageTransitionEvent) => {
+      if (!event.persisted) return
+      current = false
+      flushSync(() => setStatus('checking'))
+    }
+    const onRestore = (event: PageTransitionEvent) => {
+      if (event.persisted) recheck()
+    }
+    refresh().then(
+      () => { if (current) setStatus('ready') },
+      () => { if (current) setStatus('error') },
+    )
+    window.addEventListener('pagehide', onHide)
+    window.addEventListener('pageshow', onRestore)
+    return () => {
+      current = false
+      window.removeEventListener('pagehide', onHide)
+      window.removeEventListener('pageshow', onRestore)
+    }
+  }, [attempt, refresh])
+
+  if (phase === 'anonymous') return <Navigate to="/login" replace state={{ signInRequired: true }} />
+  if (status === 'ready' && phase === 'authenticated') return <Outlet />
+  return <main id="main-content" tabIndex={-1} className="app-content">
+    {status === 'error' ? <Card>
+      <h1>Connection unavailable</h1>
+      <p role="alert">Your session could not be checked.</p>
+      <Button onClick={() => {
+        setStatus('checking')
+        setAttempt((value) => value + 1)
+      }}>Try again</Button>
+    </Card> : <p role="status">Checking your session…</p>}
+  </main>
+}
