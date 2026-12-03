@@ -22,12 +22,12 @@ export function CoordinateMap({ location, viewport, fresh }: {
 
   return <svg className={styles.coordinateMap} viewBox={`0 0 ${mapWidth} ${mapHeight}`} role="img"
     aria-label={marker ? `Coordinate map, ${markerLabel.toLowerCase()}` : 'Coordinate map'}>
-    <rect width={mapWidth} height={mapHeight} rx="12" fill="#eef5f8" />
-    <g stroke="#b7cbd6" strokeWidth="1">
+    <rect className={styles.mapBackground} width={mapWidth} height={mapHeight} rx="12" />
+    <g className={styles.mapGrid} strokeWidth="1">
       {columns.map((x) => <line key={x} x1={x} y1="20" x2={x} y2="334" />)}
       {rows.map((y) => <line key={y} x1="58" y1={y} x2="616" y2={y} />)}
     </g>
-    <g fill="#294558" fontSize="13">
+    <g className={styles.mapLabel} fontSize="13">
       {columns.map((x) => <text key={x} x={x} y="351" textAnchor="middle">
         {formatAxis(projection.longitudeAt(x), precision, 'E', 'W')}
       </text>)}
@@ -37,8 +37,8 @@ export function CoordinateMap({ location, viewport, fresh }: {
       })}
       <text x="613" y="72" fontWeight="700" textAnchor="middle">N</text>
     </g>
-    <path d="M607 49 L613 35 L619 49 L613 46 Z" fill="#294558" />
-    {marker && <circle cx={marker.x} cy={marker.y} r="10" fill={fresh ? '#145faa' : '#526779'}
-      stroke="white" strokeWidth="3" aria-label={`${markerLabel} marker`} />}
+    <path className={styles.mapLabel} d="M607 49 L613 35 L619 49 L613 46 Z" />
+    {marker && <circle className={fresh ? styles.currentMarker : styles.lastKnownMarker}
+      cx={marker.x} cy={marker.y} r="10" strokeWidth="3" aria-label={`${markerLabel} marker`} />}
   </svg>
 }

@@ -43,6 +43,19 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   const code = runCli('issue-pairing-code', childId, deviceId, thingId)
   assert.match(code, /^[0-9A-HJKMNP-TV-Z]{12}$/)
 
+  if (through === 'session') {
+    await click('Sign out')
+    await signIn(emailB)
+    await go(profilePath)
+    await waitText('This child profile is unavailable for your account.')
+    assert.equal(await evaluate(`fetch('/children/' + ${JSON.stringify(encodeURIComponent(childId))} + '/pairing', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: ${JSON.stringify(code)} }),
+    }).then(response => response.status)`), 404)
+    await click('Sign out')
+    await signIn(emailA)
+    await waitText('Demo Child A')
+  }
+
   await click('Open profile')
   await onPage(profilePath)
   await waitText('No device paired.')
@@ -51,6 +64,11 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   if (through !== 'pairing') {
     await click('Pair device')
     await waitText('Enter the 12-character pairing code')
+    assert.equal(await evaluate(`(() => {
+      const input = document.querySelector('input[name=pairingCode]')
+      const description = document.getElementById(input.getAttribute('aria-describedby'))
+      return input.getAttribute('aria-invalid') === 'true' && description?.innerText.includes('12-character pairing code')
+    })()`), true)
     await fill('pairingCode', code === '000000000000' ? '111111111111' : '000000000000')
     await click('Pair device')
     await waitText('Confirm that the code is for the physical device')
@@ -180,15 +198,23 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
     assert.deepEqual(await readMarker(), markerPosition)
   }
 
-  await evaluate(`(() => {
+  const stallLocationRead = () => evaluate(`(() => {
     const fetchFromBrowser = window.fetch
     window.stalledLocationReads = 0
+    window.abortedLocationReads = 0
     window.fetch = (path, options) => {
       if (path !== ${JSON.stringify(locationPath)}) return fetchFromBrowser(path, options)
       window.stalledLocationReads++
       return new Promise((resolve, reject) => {
-        options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true })
-        window.resumeLocationRead = () => resolve(fetchFromBrowser(path, options))
+        const onAbort = () => {
+          window.abortedLocationReads++
+          reject(options.signal.reason)
+        }
+        options.signal.addEventListener('abort', onAbort, { once: true })
+        window.resumeLocationRead = () => {
+          options.signal.removeEventListener('abort', onAbort)
+          if (!options.signal.aborted) resolve(fetchFromBrowser(path, options))
+        }
       })
     }
     window.restoreFetch = () => {
@@ -196,6 +222,7 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
       window.resumeLocationRead()
     }
   })()`)
+  await stallLocationRead()
   await wait('window.stalledLocationReads === 1', 'a pending browser location request')
   await waitForLastKnown('10.7705, 106.6605', secondTime, secondMarker)
   assert.equal(await evaluate('window.stalledLocationReads'), 1, 'Only one location request can be in flight')
@@ -204,8 +231,10 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
     childId, locationStatus: 'LAST_KNOWN', location: { lat: 10.7705, lon: 106.6605, updatedAt: secondTime },
   })
 
+  await evaluate('window.unskewClock = Date.now; Date.now = () => window.unskewClock() + 60000')
   const recoveryTime = await reportGps(10.771, 106.661)
   await waitForPoint('10.771, 106.661', recoveryTime)
+  await evaluate('Date.now = window.unskewClock')
   const recoveredMarker = await readMarker()
   assert.notDeepEqual(recoveredMarker, secondMarker)
   await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
@@ -223,6 +252,17 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   await send('Emulation.clearDeviceMetricsOverride')
   console.log('PASS GPS expiry: stalled and failed refreshes retain the original marker and time, and a fresh report restores the current marker.')
 
+  await stallLocationRead()
+  await wait('window.stalledLocationReads === 1', 'a pending browser location request before navigation')
+  await click('Back to overview')
+  await onPage('/dashboard')
+  await wait('window.abortedLocationReads === 1', 'navigation cancels the pending location request')
+  assert.equal(await readMarker(), null)
+  await evaluate('window.restoreFetch()')
+  await click('Open profile')
+  await onPage(profilePath)
+  await wait(`Boolean(document.querySelector(${JSON.stringify(marker)}))`, 'the paired profile shows its saved point again')
+
   expireSessions()
   await onPage('/login')
   assert.equal(await readMarker(), null)
@@ -234,5 +274,5 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   assert.equal(await evaluate(`document.body.innerText.includes(${JSON.stringify(deviceId)})`), false)
   assert.equal(await evaluate(`fetch(${JSON.stringify(locationPath)}).then(response => response.status)`), 404)
   assert.equal(await evaluate(`fetch(${JSON.stringify(locationPath.replace('/location', '/pairing'))}).then(response => response.status)`), 404)
-  console.log('PASS access: poll-driven sign-in after expiry and no pairing or GPS disclosure to the other parent.')
+  console.log('PASS access: navigation aborts polling, expiry returns to sign-in, and owner-only pairing and GPS are enforced.')
 }, { CLMS_ARDUINO_WEBHOOK_TOKEN: token, CLMS_ARDUINO_WEBHOOK_DEVICE_ID: deviceId })

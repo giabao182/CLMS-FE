@@ -7,13 +7,12 @@ import { fitPosition, type CoordinateViewport } from './coordinateProjection'
 import { formatTimestamp } from './formatTimestamp'
 
 const refreshInterval = 2000
-const maxGpsAge = 5000
 
 interface LocationView {
   report: ChildLocationReport | null
   viewport: CoordinateViewport | null
   failed: boolean
-  receivedAt: number
+  deadline: number | null
 }
 
 export function ChildLocation({ childId, enabled, onUnavailable }: {
@@ -22,62 +21,69 @@ export function ChildLocation({ childId, enabled, onUnavailable }: {
   onUnavailable: () => void
 }) {
   const heading = useId()
-  const [view, setView] = useState<LocationView>({ report: null, viewport: null, failed: false, receivedAt: 0 })
+  const [view, setView] = useState<LocationView>({ report: null, viewport: null, failed: false, deadline: null })
   const [expiredTimestamp, setExpiredTimestamp] = useState<string | null>(null)
 
   useEffect(() => {
     if (!enabled) return
     const controller = new AbortController()
-    let timer: number | undefined
+    let reading = false
 
     const refresh = async () => {
+      if (reading || controller.signal.aborted) return
+      reading = true
       try {
-        const report = await api.location(childId, controller.signal)
+        const { report, freshForMs } = await api.location(childId, controller.signal)
         if (controller.signal.aborted) return
-        const receivedAt = Date.now()
-        setView((previous) => ({
-          report, receivedAt, failed: false,
-          viewport: report.location ? fitPosition(previous.viewport, report.location) : null,
-        }))
+        const deadline = freshForMs === null ? null : performance.now() + freshForMs
+        setView((previous) => {
+          const samePosition = previous.report?.location?.updatedAt === report.location?.updatedAt
+          return {
+            report, failed: false,
+            deadline: samePosition && deadline !== null && previous.deadline !== null
+              ? Math.min(deadline, previous.deadline) : deadline,
+            viewport: report.location ? fitPosition(previous.viewport, report.location) : null,
+          }
+        })
       } catch (failure) {
         if (controller.signal.aborted) return
-        if (failure instanceof ApiError) {
-          if (failure.status === 401) return
-          if (failure.status === 404) {
-            onUnavailable()
-            return
-          }
+        if (failure instanceof ApiError && (failure.status === 401 || failure.status === 404)) {
+          controller.abort()
+          if (failure.status === 404) onUnavailable()
+          return
         }
         setView((previous) => ({ ...previous, failed: true }))
+      } finally {
+        reading = false
       }
-      if (!controller.signal.aborted) timer = window.setTimeout(() => void refresh(), refreshInterval)
     }
 
+    const timer = window.setInterval(() => void refresh(), refreshInterval)
     void refresh()
     return () => {
-      window.clearTimeout(timer)
+      window.clearInterval(timer)
       controller.abort()
     }
   }, [childId, enabled, onUnavailable])
 
   const location = enabled ? view.report?.location ?? null : null
   const freshTimestamp = enabled && view.report?.locationStatus === 'FRESH' ? view.report.location.updatedAt : null
-  const freshUntil = freshTimestamp ? Date.parse(freshTimestamp) + maxGpsAge : 0
-  const fresh = Boolean(freshTimestamp && freshTimestamp !== expiredTimestamp && !view.failed && view.receivedAt <= freshUntil)
+  const deadline = view.deadline
+  const fresh = Boolean(freshTimestamp && freshTimestamp !== expiredTimestamp && !view.failed)
 
   useEffect(() => {
-    if (!freshTimestamp || !Number.isFinite(freshUntil)) return
+    if (!freshTimestamp || deadline === null) return
     const expire = () => setExpiredTimestamp(freshTimestamp)
-    const timer = window.setTimeout(expire, Math.max(0, freshUntil + 1 - Date.now()))
+    const timer = window.setTimeout(expire, Math.max(0, deadline - performance.now()))
     const recheck = () => {
-      if (!document.hidden && Date.now() > freshUntil) expire()
+      if (!document.hidden && performance.now() >= deadline) expire()
     }
     document.addEventListener('visibilitychange', recheck)
     return () => {
       window.clearTimeout(timer)
       document.removeEventListener('visibilitychange', recheck)
     }
-  }, [freshTimestamp, freshUntil])
+  }, [deadline, freshTimestamp])
 
   return <Card>
     <section aria-labelledby={heading}>

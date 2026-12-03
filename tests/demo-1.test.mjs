@@ -54,12 +54,25 @@ test('pairing and location use the encoded child path and send only the pairing 
   try {
     assert.deepEqual(await api.pairing(id), pairing)
     assert.deepEqual(await api.pair(id, '0123456789AB'), pairing)
-    assert.deepEqual(await api.location(id), location)
+    assert.deepEqual(await api.location(id), { report: location, freshForMs: null })
     assert.deepEqual(requests.map(({ path, method, credentials, body }) => ({ path, method, credentials, body })), [
       { path: '/children/child%2Fa%3F/pairing', method: 'GET', credentials: 'same-origin', body: undefined },
       { path: '/children/child%2Fa%3F/pairing', method: 'POST', credentials: 'same-origin', body: '{"code":"0123456789AB"}' },
       { path: '/children/child%2Fa%3F/location', method: 'GET', credentials: 'same-origin', body: undefined },
     ])
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('the location fallback uses server time and preserves the Cloud timestamp', async () => {
+  const originalFetch = globalThis.fetch
+  const report = {
+    childId: childA.id, locationStatus: 'FRESH', location: { lat: 10.77, lon: 106.66, updatedAt: '2026-01-01T00:00:00.125Z' },
+  }
+  globalThis.fetch = async () => Response.json(report, { headers: { Date: 'Thu, 01 Jan 2026 00:00:04 GMT' } })
+  try {
+    assert.deepEqual(await api.location(childA.id), { report, freshForMs: 1126 })
   } finally {
     globalThis.fetch = originalFetch
   }

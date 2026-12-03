@@ -28,3 +28,9 @@
   max-width: 48rem;
   margin-block: 1rem;
 }
+
+.mapBackground { fill: var(--primary-soft); }
+.mapGrid { stroke: var(--border); }
+.mapLabel { fill: var(--text); }
+.currentMarker { fill: var(--primary); stroke: var(--surface); }
+.lastKnownMarker { fill: var(--muted); stroke: var(--surface); }

@@ -26,10 +26,11 @@ export function errorText(error: unknown): string {
 let authEpoch = 0
 
 const childPath = (id: string) => `/children/${encodeURIComponent(id)}`
+const maxFreshGpsAge = 5000
 
-async function request<T>(
+async function requestResponse(
   path: string, method = 'GET', body?: unknown, signal?: AbortSignal, protectedRequest = true,
-): Promise<T> {
+): Promise<Response> {
   const requestEpoch = authEpoch
   const response = await fetch(path, {
     method,
@@ -45,6 +46,13 @@ async function request<T>(
     }
     throw new ApiError(response.status)
   }
+  return response
+}
+
+async function request<T>(
+  path: string, method = 'GET', body?: unknown, signal?: AbortSignal, protectedRequest = true,
+): Promise<T> {
+  const response = await requestResponse(path, method, body, signal, protectedRequest)
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
 }
@@ -86,8 +94,14 @@ export const api = {
     return pairing
   },
   async location(id: string, signal?: AbortSignal) {
-    const report = await request<ChildLocationReport>(`${childPath(id)}/location`, 'GET', undefined, signal)
+    const response = await requestResponse(`${childPath(id)}/location`, 'GET', undefined, signal)
+    const report = await response.json() as ChildLocationReport
     if (report.childId !== id) throw new Error('Mismatched child response')
-    return report
+    if (report.locationStatus !== 'FRESH') return { report, freshForMs: null }
+
+    const serverTime = Date.parse(response.headers.get('Date') ?? '')
+    const updatedAt = Date.parse(report.location.updatedAt)
+    const age = Number.isFinite(serverTime) ? Math.max(0, serverTime - updatedAt) : 0
+    return { report, freshForMs: Math.max(1, maxFreshGpsAge + 1 - age) }
   },
 }
