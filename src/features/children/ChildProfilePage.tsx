@@ -1,0 +1,107 @@
+import { useEffect, useRef, useState, type SubmitEvent } from 'react'
+import { useParams } from 'react-router'
+import { PageHeader } from '../../components/PageHeader'
+import { Button, ButtonLink } from '../../components/ui/Button'
+import { Card } from '../../components/ui/Card'
+import { Input } from '../../components/ui/Input'
+import { api, ApiError, errorText } from '../../shared/api/client'
+import type { ChildProfile } from '../../shared/api/types'
+import { useSession } from '../../shared/sessionContext'
+import styles from './ChildProfilePage.module.css'
+
+const invalidName = 'Enter a display name with 1–100 characters.'
+
+type ProfileLoad = { phase: 'loading' } | { phase: 'ready'; profile: ChildProfile } | { phase: 'error'; error: unknown }
+
+export function ChildProfilePage() {
+  const { childId = '' } = useParams()
+  return <ChildProfileEditor key={childId} childId={childId} />
+}
+
+function ChildProfileEditor({ childId }: { childId: string }) {
+  const [load, setLoad] = useState<ProfileLoad>({ phase: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+  const [name, setName] = useState('')
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [saving, setSaving] = useState(false)
+  const pendingSave = useRef<AbortController | null>(null)
+  const { syncChild } = useSession()
+
+  useEffect(() => {
+    const controller = new AbortController()
+    api.child(childId, controller.signal).then(
+      (profile) => {
+        if (!controller.signal.aborted) {
+          setLoad({ phase: 'ready', profile })
+          setName(profile.displayName)
+        }
+      },
+      (error: unknown) => { if (!controller.signal.aborted) setLoad({ phase: 'error', error }) },
+    )
+    return () => {
+      controller.abort()
+      pendingSave.current?.abort()
+      pendingSave.current = null
+    }
+  }, [attempt, childId])
+
+  const save = async (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (pendingSave.current) return
+    const displayName = name.trim()
+    setNotice('')
+    if (!displayName || displayName.length > 100) {
+      setError(invalidName)
+      return
+    }
+
+    const controller = new AbortController()
+    pendingSave.current = controller
+    setError('')
+    setSaving(true)
+    try {
+      const profile = await api.renameChild(childId, displayName, controller.signal)
+      if (!controller.signal.aborted) {
+        setLoad({ phase: 'ready', profile })
+        setName(profile.displayName)
+        syncChild(profile)
+        setNotice('Name saved.')
+      }
+    } catch (failure) {
+      if (controller.signal.aborted) return
+      if (failure instanceof ApiError && failure.status === 404) {
+        setLoad({ phase: 'error', error: failure })
+      } else {
+        setError(failure instanceof ApiError && failure.status === 400 ? invalidName : errorText(failure))
+      }
+    } finally {
+      if (pendingSave.current === controller) pendingSave.current = null
+      if (!controller.signal.aborted) setSaving(false)
+    }
+  }
+
+  return <>
+    <div className={styles.heading}>
+      <PageHeader code="S04" title={load.phase === 'ready' ? load.profile.displayName : 'Child profile'}
+        description="View or edit this child profile."
+        action={<ButtonLink to="/dashboard" variant="secondary">Back to overview</ButtonLink>} />
+    </div>
+    {load.phase === 'loading' && <p role="status">Loading child profile…</p>}
+    {load.phase === 'error' && <Card>
+      <p role="alert">{errorText(load.error)}</p>
+      {!(load.error instanceof ApiError && load.error.status === 404) && <Button variant="secondary" onClick={() => {
+        setLoad({ phase: 'loading' })
+        setAttempt((value) => value + 1)
+      }}>Try again</Button>}
+    </Card>}
+    {load.phase === 'ready' && <Card>
+      <form className={styles.form} noValidate onSubmit={(event) => void save(event)} aria-busy={saving}>
+        <Input label="Display name" name="displayName" value={name} readOnly={saving}
+          error={error} onChange={(event) => setName(event.target.value)} required />
+        <Button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save name'}</Button>
+        {notice && <p role="status">{notice}</p>}
+      </form>
+    </Card>}
+  </>
+}

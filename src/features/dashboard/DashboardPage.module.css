@@ -247,3 +247,7 @@
   white-space: nowrap;
   border: 0;
 }
+
+.profileName {
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,13 @@
+.heading h1 {
+  overflow-wrap: anywhere;
+}
+
+.form {
+  display: grid;
+  gap: 16px;
+  max-width: 32rem;
+}
+
+.form button {
+  justify-self: start;
+}
