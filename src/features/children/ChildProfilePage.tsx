@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type SubmitEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { useParams } from 'react-router'
 import { PageHeader } from '../../components/PageHeader'
 import { Button, ButtonLink } from '../../components/ui/Button'
@@ -7,6 +7,7 @@ import { Input } from '../../components/ui/Input'
 import { api, ApiError, errorText } from '../../shared/api/client'
 import type { ChildProfile } from '../../shared/api/types'
 import { useSession } from '../../shared/sessionContext'
+import { ChildDevice } from './ChildDevice'
 import styles from './ChildProfilePage.module.css'
 
 const invalidName = 'Enter a display name with 1–100 characters.'
@@ -27,6 +28,11 @@ function ChildProfileEditor({ childId }: { childId: string }) {
   const [saving, setSaving] = useState(false)
   const pendingSave = useRef<AbortController | null>(null)
   const { syncChild } = useSession()
+  const markUnavailable = useCallback(() => {
+    pendingSave.current?.abort()
+    pendingSave.current = null
+    setLoad({ phase: 'error', error: new ApiError(404) })
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -84,7 +90,7 @@ function ChildProfileEditor({ childId }: { childId: string }) {
   return <>
     <div className={styles.heading}>
       <PageHeader code="S04" title={load.phase === 'ready' ? load.profile.displayName : 'Child profile'}
-        description="View or edit this child profile."
+        description="Manage this profile, pair a device, and view reported GPS."
         action={<ButtonLink to="/dashboard" variant="secondary">Back to overview</ButtonLink>} />
     </div>
     {load.phase === 'loading' && <p role="status">Loading child profile…</p>}
@@ -95,13 +101,16 @@ function ChildProfileEditor({ childId }: { childId: string }) {
         setAttempt((value) => value + 1)
       }}>Try again</Button>}
     </Card>}
-    {load.phase === 'ready' && <Card>
-      <form className={styles.form} noValidate onSubmit={(event) => void save(event)} aria-busy={saving}>
-        <Input label="Display name" name="displayName" value={name} readOnly={saving}
-          error={error} onChange={(event) => setName(event.target.value)} required />
-        <Button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save name'}</Button>
-        {notice && <p role="status">{notice}</p>}
-      </form>
-    </Card>}
+    {load.phase === 'ready' && <div className={styles.profileSections}>
+      <Card>
+        <form className={styles.form} noValidate onSubmit={(event) => void save(event)} aria-busy={saving}>
+          <Input label="Display name" name="displayName" value={name} readOnly={saving}
+            error={error} onChange={(event) => setName(event.target.value)} required />
+          <Button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save name'}</Button>
+          {notice && <p role="status">{notice}</p>}
+        </form>
+      </Card>
+      <ChildDevice profile={load.profile} onUnavailable={markUnavailable} />
+    </div>}
   </>
 }

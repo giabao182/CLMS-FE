@@ -41,6 +41,53 @@ test('parent API uses relative same-origin requests and only sends the new displ
   }
 })
 
+test('pairing and location use the encoded child path and send only the pairing code on redemption', async () => {
+  const originalFetch = globalThis.fetch
+  const id = 'child/a?'
+  const pairing = { deviceId: 'device', thingId: 'thing', pairedAt: '2026-01-01T00:00:00.000Z' }
+  const location = { childId: id, locationStatus: 'UNAVAILABLE', location: null }
+  const requests = []
+  globalThis.fetch = async (path, options) => {
+    requests.push({ path, ...options })
+    return Response.json(path.endsWith('/location') ? location : { pairing })
+  }
+  try {
+    assert.deepEqual(await api.pairing(id), pairing)
+    assert.deepEqual(await api.pair(id, '0123456789AB'), pairing)
+    assert.deepEqual(await api.location(id), { report: location, freshForMs: null })
+    assert.deepEqual(requests.map(({ path, method, credentials, body }) => ({ path, method, credentials, body })), [
+      { path: '/children/child%2Fa%3F/pairing', method: 'GET', credentials: 'same-origin', body: undefined },
+      { path: '/children/child%2Fa%3F/pairing', method: 'POST', credentials: 'same-origin', body: '{"code":"0123456789AB"}' },
+      { path: '/children/child%2Fa%3F/location', method: 'GET', credentials: 'same-origin', body: undefined },
+    ])
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('the location fallback uses server time and preserves the Cloud timestamp', async () => {
+  const originalFetch = globalThis.fetch
+  const report = {
+    childId: childA.id, locationStatus: 'FRESH', location: { lat: 10.77, lon: 106.66, updatedAt: '2026-01-01T00:00:00.125Z' },
+  }
+  globalThis.fetch = async () => Response.json(report, { headers: { Date: 'Thu, 01 Jan 2026 00:00:04 GMT' } })
+  try {
+    assert.deepEqual(await api.location(childA.id), { report, freshForMs: 1126 })
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('the parent API discards a location response for a different child', async () => {
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async () => Response.json({ childId: 'other-child', locationStatus: 'UNAVAILABLE', location: null })
+  try {
+    await assert.rejects(api.location(childA.id), /Mismatched child response/)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
 test('signing in as a new parent clears the previous profiles when the new session cannot be verified', async () => {
   const replies = [[childA], new ApiError(500), new ApiError(500), [childB]]
   const session = createSessionController({

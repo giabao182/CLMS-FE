@@ -21,7 +21,7 @@ export function DashboardPage() {
     finally { setBusy(false) }
   }
   return <>
-      <PageHeader code="S04" title="Children overview" description="Open a child profile to view or edit its display name."
+      <PageHeader code="S04" title="Children overview" description="Open a child profile to pair a device and view its reported location."
         action={<Button variant="secondary" disabled={busy} onClick={() => void refresh()}>{busy ? 'Refreshing…' : 'Refresh profiles'}</Button>} />
     {error && <p role="alert" className="field-error">{error}</p>}
     {session.children.length === 0 ? <Card><h2>No child profiles</h2><p>Ask the demo team to prepare profiles for this account.</p></Card>
