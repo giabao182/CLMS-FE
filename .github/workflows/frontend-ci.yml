@@ -2,7 +2,7 @@ name: Frontend CI
 
 on:
   pull_request:
-    branches: [main, feat/demo-1-api-integration]
+    branches: [main]
   push:
     branches: [main]
 
