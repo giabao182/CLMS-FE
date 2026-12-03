@@ -1,0 +1,14 @@
+.activeAlert {
+  border-left: 3px solid var(--outside);
+  background: #fef2f2;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+
+.pairingDetails {
+  overflow-wrap: anywhere;
+}
+
+.pairingDetails dd {
+  margin: 0 0 12px;
+}

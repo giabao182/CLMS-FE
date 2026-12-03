@@ -1,4 +1,4 @@
-import type { Account, ChildData, ChildProfile, Geofence, MonitoringSnapshot, Pairing, Position } from './types'
+import type { Account, ChildData, ChildProfile, Geofence, LocationStatus, MonitoringSnapshot, Pairing, Position } from './types'
 
 export class ApiError extends Error {
   readonly status: number
@@ -101,7 +101,7 @@ export const api = {
   async child(id: string, signal?: AbortSignal): Promise<ChildData> {
     const path = childPath(id)
     const readLocation = async () => {
-      const result = await request<{ childId: string; location: Position | null }>(`${path}/location`, 'GET', undefined, signal)
+      const result = await request<{ childId: string; location: Position | null; locationStatus: LocationStatus }>(`${path}/location`, 'GET', undefined, signal)
       if (result.childId !== id) throw new Error('Mismatched child response')
       return result
     }
@@ -125,6 +125,9 @@ export const api = {
     const consistent =
       samePosition(beforeLocation.location, afterLocation.location) &&
       alertConsistentWithLocation(afterLocation.location, snapshot)
-    return { profile, pairing: pairing.pairing, location: afterLocation.location, snapshot, consistent }
+    return {
+      profile, pairing: pairing.pairing, location: afterLocation.location,
+      locationStatus: afterLocation.locationStatus, snapshot, consistent,
+    }
   },
 }

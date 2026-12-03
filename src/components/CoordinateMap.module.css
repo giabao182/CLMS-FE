@@ -1,0 +1,38 @@
+.map {
+  margin: 18px 0;
+}
+
+.map svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.map p {
+  font-size: .8125rem;
+  margin-top: 6px;
+}
+
+.picker {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  cursor: crosshair;
+}
+
+.picker:disabled {
+  cursor: default;
+}
+
+.cursor {
+  visibility: hidden;
+}
+
+.picker:focus-visible .cursor {
+  visibility: visible;
+}

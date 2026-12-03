@@ -4,13 +4,14 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdtemp, rm, readdir, readFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 const root = resolve(import.meta.dirname, '..')
 const backend = process.env.CLMS_TEST_BACKEND_DIR && resolve(process.env.CLMS_TEST_BACKEND_DIR)
 assert(backend && existsSync(join(backend, 'dist/main.js')), 'Set CLMS_TEST_BACKEND_DIR to a compiled Demo 1 backend with installed dependencies.')
-const temporary = await mkdtemp(join(root, '.demo1-smoke-'))
+const temporary = await mkdtemp(join(tmpdir(), 'clms-demo1-smoke-'))
 const databasePath = join(temporary, 'isolated.sqlite')
 const processes = []
 const delay = (ms) => new Promise((resolveDelay) => setTimeout(resolveDelay, ms))
@@ -193,6 +194,20 @@ try {
   await send('Network.enable')
   await go('/tracking')
   await wait('location.pathname === "/login"')
+  const browserEmail = `browser-${randomUUID()}@example.test`
+  await go('/register')
+  await fill('Email', browserEmail)
+  await fill('Password', password)
+  await fill('Confirm password', password)
+  await click('Create account')
+  await wait('document.body.textContent.includes("Account created")')
+  await go('/login')
+  await fill('Email', browserEmail)
+  await fill('Password', password)
+  await click('Sign in')
+  await wait('location.pathname === "/dashboard" && document.body.textContent.includes("No child profiles")')
+  await click('Sign out')
+  await wait('location.pathname === "/login"')
   await fill('Email', emailA)
   await fill('Password', password)
   await click('Sign in')
@@ -202,6 +217,7 @@ try {
   assert(sessionCookie?.httpOnly && sessionCookie.secure && sessionCookie.sameSite === 'Lax', 'Browser must accept the protected Secure session cookie')
   await send('Page.reload')
   await wait('document.body.textContent.includes("Demo Child A") && !!document.querySelector("h1")')
+  await wait('document.activeElement.id === "main-content"')
   await go(`/devices?child=${childA.id}`)
   await wait('!!document.querySelector("input[name=pairingCode]")')
   await fill('New display name', 'Child A Updated')
@@ -210,10 +226,17 @@ try {
   await fill('Pairing code', codeA)
   await evaluate('document.querySelector(".integration-form input[type=checkbox]").click()')
   await click('Pair device')
-  await wait('!!document.querySelector(".pairing-details")')
+  await wait('!!document.querySelector(\'dl[aria-label="Pairing details"]\')')
   await b.call(`/children/${childB.id}/pairing`, 'POST', { code: codeB }, 409)
   await go(`/geofences?child=${childA.id}`)
   await wait('!!document.getElementById("shape")')
+  await evaluate('document.querySelector(\'button[aria-label="Choose a point on the map"]\').focus()')
+  await wait('document.activeElement.getAttribute("aria-label") === "Choose a point on the map"')
+  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 })
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 })
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' })
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
+  await wait('[...document.querySelectorAll("input[type=number]")].some(input => Number(input.value) > 0)')
   await fill('Center latitude', '10.77')
   await fill('Center longitude', '106.66')
   await fill('Radius (meters)', '100')
@@ -226,6 +249,7 @@ try {
   await gps(10.80, 106.68)
   deliveryTimer = setInterval(() => void gps(10.80, 106.68).catch(() => {}), 1200)
   await wait('document.querySelector(".badge--danger")?.textContent === "Outside zone"')
+  await wait('document.querySelector(\'svg[aria-label^="Coordinate map"]\')?.textContent.includes("Current location")')
   const firstAlert = (await a.call(`/children/${childA.id}/geofence`)).activeAlert
   assert(firstAlert)
   await delay(1300)
@@ -233,7 +257,8 @@ try {
   clearInterval(deliveryTimer)
   deliveryTimer = undefined
   await wait('document.querySelector(".badge--warning")?.textContent === "Unknown"')
-  assert.equal(await evaluate('!!document.querySelector(".active-alert")'), false)
+  await wait('document.querySelector(\'svg[aria-label^="Coordinate map"]\')?.textContent.includes("Last known location")')
+  assert.equal(await evaluate('!!document.querySelector(\'[aria-label="Active alert"]\')'), false)
   await gps(10.77, 106.66)
   await wait('document.querySelector(".badge--success")?.textContent === "Inside zone"')
   assert.equal((await a.call(`/children/${childA.id}/geofence`)).activeAlert, null)
@@ -243,7 +268,7 @@ try {
   const nextAlert = (await a.call(`/children/${childA.id}/geofence`)).activeAlert
   assert.notEqual(nextAlert.id, firstAlert.id)
   await go(`/alerts?child=${childA.id}`)
-  await wait(`document.querySelector('.active-alert')?.textContent.includes(${JSON.stringify(nextAlert.id)})`)
+  await wait(`document.querySelector('[aria-label="Active alert"]')?.textContent.includes(${JSON.stringify(nextAlert.id)})`)
   await go(`/geofences?child=${childA.id}`)
   await wait('!!document.getElementById("shape")')
   await select('shape', 'POLYGON')
@@ -260,7 +285,7 @@ try {
   await fill('Point 3 latitude', '10.76')
   await fill('Point 3 longitude', '106.67')
   await click('Save geofence')
-  await wait('document.body.textContent.includes("no crossings or overlaps")')
+  await wait('document.body.textContent.includes("The geofence coordinates or shape were rejected by the server.")')
   assert.deepEqual((await a.call(`/children/${childA.id}/geofence`)).geofence.points, points.map(([lat, lon]) => ({ lat, lon })))
   await go(`/tracking?child=${childA.id}`)
   await wait('[...document.querySelectorAll("button")].some(node => node.textContent === "Turn monitoring off")')

@@ -24,11 +24,12 @@ export interface ChildControllerDeps {
   now?: () => number
 }
 
-export function applyMonitoringSnapshot(current: ChildData, snapshot: MonitoringSnapshot): ChildData {
+export function applyMonitoringSnapshot(current: ChildData, snapshot: MonitoringSnapshot, receivedAt = Date.now()): ChildData {
   return {
     ...current,
     snapshot,
     consistent: !snapshot.monitoringEnabled,
+    monitoringWriteAt: receivedAt,
   }
 }
 

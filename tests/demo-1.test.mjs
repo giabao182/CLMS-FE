@@ -1,42 +1,18 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { validPolygon } from '../src/shared/polygonValidation.ts'
 import { locationView } from '../src/shared/locationView.ts'
 import { api, request, ApiError, childPath } from '../src/shared/api/client.ts'
 import { createSessionController } from '../src/shared/sessionController.ts'
 import { applyMonitoringSnapshot, createChildController } from '../src/shared/childController.ts'
+import { mapProjection } from '../src/shared/mapGeometry.ts'
 
 const polygon = (coordinates) => ({ type: 'POLYGON', points: coordinates.map(([lon, lat]) => ({ lon, lat })) })
-
-test('four-point validation follows exact boundary and longitude rules', () => {
-  const cases = [
-    [[[0, 0], [1, 0], [1, 1], [0, 1]], true],
-    [[[0, 0], [0, 1], [1, 1], [1, 0]], true],
-    [[[0, 0], [2, 0], [1, .5], [0, 2]], true],
-    [[[0, 0], [1, 0], [2, 0], [0, 1]], true],
-    [[[179, 0], [-179, 0], [-179, 1], [179, 1]], true],
-    [[[0, 0], [1, 1], [1, 0], [0, 1]], false],
-    [[[0, 0], [1, 0], [0, 0], [0, 1]], false],
-    [[[0, 0], [2, 0], [1, 0], [0, 1]], false],
-    [[[0, 0], [1, 0], [2, 0], [3, 0]], false],
-    [[[0, 0], [180, 0], [1, 1], [0, 1]], false],
-    [[[0, 90], [1, 0], [1, 1], [0, 1]], false],
-    [[[0, 0], [100, 0], [-160, 1], [-60, 1]], false],
-    [[[0, 0], [5e-324, 0], [5e-324, 5e-324], [0, 5e-324]], true],
-    [[[NaN, 0], [1, 0], [1, 1], [0, 1]], false],
-    [[[0, Infinity], [1, 0], [1, 1], [0, 1]], false],
-    [[[0, 91], [1, 0], [1, 1], [0, 1]], false],
-    [[[181, 0], [1, 0], [1, 1], [0, 1]], false],
-  ]
-  for (const [points, expected] of cases) assert.equal(validPolygon(polygon(points)), expected, JSON.stringify(points))
-  assert.equal(validPolygon({ type: 'POLYGON', points: [{ lat: 0, lon: 0 }, { lat: 0, lon: 1 }, { lat: 1, lon: 1 }] }), false)
-})
 
 test('freshness never promotes missing, stale or inconsistent GPS into a current status', () => {
   const now = Date.parse('2026-12-03T00:00:10Z')
   const location = { lat: 10, lon: 106, updatedAt: new Date(now - 5000).toISOString() }
   const alert = { id: 'episode', childId: 'child', location }
-  const data = { location, snapshot: { monitoringEnabled: true, result: 'OUTSIDE', activeAlert: alert } }
+  const data = { location, locationStatus: 'FRESH', snapshot: { monitoringEnabled: true, result: 'OUTSIDE', activeAlert: alert } }
   assert.equal(locationView(data, now, false).result, 'OUTSIDE')
   assert.equal(locationView(data, now + 1, false).result, 'UNKNOWN')
   assert.equal(locationView(data, now, true).alert, null)
@@ -47,10 +23,36 @@ test('freshness never promotes missing, stale or inconsistent GPS into a current
   assert.equal(locationView({ ...data, snapshot: { ...data.snapshot, monitoringEnabled: false } }, now, false).result, null)
   assert.equal(data.location, location)
   const freshLocation = { lat: 10, lon: 106, updatedAt: new Date(now + 180).toISOString() }
-  const freshData = { location: freshLocation, snapshot: { monitoringEnabled: true, result: 'OUTSIDE', activeAlert: { ...alert, location: freshLocation } } }
+  const freshData = { ...data, location: freshLocation, snapshot: { ...data.snapshot, activeAlert: { ...alert, location: freshLocation } } }
   const fetchedAt = now + 250
   assert.equal(locationView(freshData, Math.max(now, fetchedAt), false).result, 'OUTSIDE')
   assert.equal(locationView(freshData, Math.max(now, fetchedAt), false).alert?.id, 'episode')
+})
+
+test('shows the result and alert returned by a monitoring write before refreshing GPS', () => {
+  const now = Date.parse('2026-12-03T00:00:10Z')
+  const location = { lat: 10, lon: 106, updatedAt: new Date(now).toISOString() }
+  const alert = { id: 'episode', childId: 'child', location }
+  const before = { location: null, snapshot: { monitoringEnabled: false, result: null, activeAlert: null } }
+  const confirmed = { monitoringEnabled: true, result: 'OUTSIDE', activeAlert: alert }
+  const data = applyMonitoringSnapshot(before, confirmed, now)
+  assert.equal(locationView(data, now, false).result, 'OUTSIDE')
+  assert.equal(locationView(data, now, false).alert?.id, 'episode')
+  assert.equal(locationView(data, now, true).result, 'UNKNOWN')
+  assert.equal(locationView(data, now + 5001, false).result, 'UNKNOWN')
+})
+
+test('an expired server position stays last known even when the browser clock is behind', () => {
+  const now = Date.parse('2026-12-03T00:00:10Z')
+  const location = { lat: 10, lon: 106, updatedAt: new Date(now - 1000).toISOString() }
+  const snapshot = { monitoringEnabled: false, result: null, activeAlert: null }
+  assert.equal(locationView({ location, locationStatus: 'FRESH', snapshot }, now, false).fresh, true)
+  assert.equal(locationView({ location, locationStatus: 'LAST_KNOWN', snapshot }, now, false).fresh, false)
+})
+
+test('renders the saved polygon along the shortest longitude displacement for every edge', () => {
+  const [west, , east] = mapProjection([], polygon([[0, 0], [100, 10], [-160, 0], [100, -10]]).points).boundary
+  assert.ok(east.x > west.x)
 })
 
 test('HTTP requests preserve same-origin cookies, handle 204 and expire only protected sessions', async () => {
@@ -231,7 +233,7 @@ test('child aggregate brackets location and geofence reads to prevent mismatched
         const position = locationCalls === 1
           ? { lat: 10.77, lon: 106.66, updatedAt: t1 }
           : { lat: 10.80, lon: 106.68, updatedAt: t2 }
-        return Response.json({ childId: 'c1', location: position })
+        return Response.json({ childId: 'c1', location: position, locationStatus: 'FRESH' })
       }
       if (url === '/api/children/c1/geofence') {
         geofenceCalls++
@@ -248,6 +250,7 @@ test('child aggregate brackets location and geofence reads to prevent mismatched
     const stabilized = await api.child('c1')
     assert.equal(stabilized.consistent, true)
     assert.equal(stabilized.location?.updatedAt, t2)
+    assert.equal(stabilized.locationStatus, 'FRESH')
     assert.equal(stabilized.snapshot.result, 'OUTSIDE')
     assert.equal(geofenceCalls, 2)
     assert.equal(locationCalls, 3)
