@@ -82,9 +82,11 @@ function ChildProfileEditor({ childId }: { childId: string }) {
   }
 
   return <>
-    <PageHeader code="S04" title={load.phase === 'ready' ? load.profile.displayName : 'Child profile'}
-      description="View or edit this child profile."
-      action={<ButtonLink to="/dashboard" variant="secondary">Back to overview</ButtonLink>} />
+    <div className={styles.heading}>
+      <PageHeader code="S04" title={load.phase === 'ready' ? load.profile.displayName : 'Child profile'}
+        description="View or edit this child profile."
+        action={<ButtonLink to="/dashboard" variant="secondary">Back to overview</ButtonLink>} />
+    </div>
     {load.phase === 'loading' && <p role="status">Loading child profile…</p>}
     {load.phase === 'error' && <Card>
       <p role="alert">{errorText(load.error)}</p>
@@ -95,7 +97,7 @@ function ChildProfileEditor({ childId }: { childId: string }) {
     </Card>}
     {load.phase === 'ready' && <Card>
       <form className={styles.form} noValidate onSubmit={(event) => void save(event)} aria-busy={saving}>
-        <Input label="Display name" name="displayName" value={name} maxLength={100} readOnly={saving}
+        <Input label="Display name" name="displayName" value={name} readOnly={saving}
           error={error} onChange={(event) => setName(event.target.value)} required />
         <Button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save name'}</Button>
         {notice && <p role="status">{notice}</p>}

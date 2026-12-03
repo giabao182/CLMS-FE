@@ -2,9 +2,15 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { api, ApiError } from '../src/shared/api/client.ts'
 import { createSessionController } from '../src/shared/sessionController.ts'
+import { childProfilePath, pageTitle } from '../src/app/navigation.ts'
 
 const childA = { id: 'a', displayName: 'Demo Child A' }
 const childB = { id: 'b', displayName: 'Demo Child B' }
+
+test('child profile links escape the identifier once and use the router title', () => {
+  assert.equal(childProfilePath('a/b?'), '/dashboard/children/a%2Fb%3F')
+  assert.equal(pageTitle('/Dashboard/Children/a%2Fb%3F//'), 'Child profile')
+})
 
 function deferred() {
   let resolve, reject

@@ -5,6 +5,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { Card } from '../../components/ui/Card'
 import { Button, ButtonLink } from '../../components/ui/Button'
 import { childProfilePath } from '../../app/navigation'
+import styles from './DashboardPage.module.css'
 
 export function DashboardPage() {
   const session = useSession()
@@ -25,7 +26,7 @@ export function DashboardPage() {
     {error && <p role="alert" className="field-error">{error}</p>}
     {session.children.length === 0 ? <Card><h2>No child profiles</h2><p>Ask the demo team to prepare profiles for this account.</p></Card>
       : <section aria-label="Your children" className="shortcut-grid">{session.children.map((child) => <Card key={child.id}>
-        <h2>{child.displayName}</h2>
+        <h2 className={styles.profileName}>{child.displayName}</h2>
         <div className="status-row"><ButtonLink to={childProfilePath(child.id)}>Open profile</ButtonLink></div>
       </Card>)}</section>}
   </>

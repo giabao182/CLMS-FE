@@ -4,6 +4,7 @@ import { Navigate, Outlet, useLocation } from 'react-router'
 import { useSession } from '../shared/sessionContext'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
+import { ApiError } from '../shared/api/client'
 
 export function SessionGuard() {
   const { key } = useLocation()
@@ -12,7 +13,7 @@ export function SessionGuard() {
 
 function CheckedPage() {
   const { phase, refresh } = useSession()
-  const [status, setStatus] = useState<'checking' | 'ready' | 'error'>('checking')
+  const [status, setStatus] = useState<'checking' | 'ready' | 'unauthorized' | 'error'>('checking')
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -31,7 +32,9 @@ function CheckedPage() {
     }
     refresh().then(
       () => { if (current) setStatus('ready') },
-      () => { if (current) setStatus('error') },
+      (error: unknown) => {
+        if (current) setStatus(error instanceof ApiError && error.status === 401 ? 'unauthorized' : 'error')
+      },
     )
     window.addEventListener('pagehide', onHide)
     window.addEventListener('pageshow', onRestore)
@@ -42,7 +45,9 @@ function CheckedPage() {
     }
   }, [attempt, refresh])
 
-  if (phase === 'anonymous') return <Navigate to="/login" replace state={{ signInRequired: true }} />
+  if (status === 'unauthorized' || (status === 'ready' && phase === 'anonymous')) {
+    return <Navigate to="/login" replace state={{ signInRequired: true }} />
+  }
   if (status === 'ready' && phase === 'authenticated') return <Outlet />
   return <main id="main-content" tabIndex={-1} className="app-content">
     {status === 'error' ? <Card>

@@ -17,10 +17,14 @@ export function AccountForm({ register = false }: { register?: boolean }) {
   const [error, setError] = useState('')
   const [createdEmail, setCreatedEmail] = useState('')
   const controller = useRef<AbortController | null>(null)
+  const resultHeading = useRef<HTMLHeadingElement>(null)
   const session = useSession()
   const navigate = useNavigate()
   const location = useLocation()
   useEffect(() => () => controller.current?.abort(), [])
+  useEffect(() => {
+    if (createdEmail) resultHeading.current?.focus({ preventScroll: true })
+  }, [createdEmail])
 
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -68,7 +72,11 @@ export function AccountForm({ register = false }: { register?: boolean }) {
   return <>
     <PageHeader code={register ? 'S02' : 'S01'} title={register ? 'Sign up' : 'Sign in'} description={register ? 'Create your parent account.' : 'Access your parent workspace.'} />
     {location.state?.signInRequired && !createdEmail && <p role="status">Please sign in to continue. Your session may have expired.</p>}
-    {createdEmail ? <div role="status"><h2>Account created</h2><p>Sign in with {createdEmail}.</p><Link to="/login">Sign in</Link></div> : <AuthForm onSubmit={submit} aria-busy={busy}>
+    {createdEmail ? <div role="status">
+      <h2 ref={resultHeading} tabIndex={-1}>Account created</h2>
+      <p>Sign in with {createdEmail}.</p>
+      <Link to="/login">Sign in</Link>
+    </div> : <AuthForm onSubmit={submit} aria-busy={busy}>
       {error && <p role="alert" className="field-error">{error}</p>}
       <Input label="Email" name="email" type="email" autoComplete="username" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} readOnly={busy} required />
       <Input label="Password" name="password" type={show ? 'text' : 'password'} autoComplete={register ? 'new-password' : 'current-password'} value={password} onChange={(event) => setPassword(event.target.value)} readOnly={busy} hint={register ? '12–128 characters.' : undefined} required />

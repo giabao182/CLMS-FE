@@ -1,4 +1,5 @@
 import { LayoutDashboard } from 'lucide-react'
+import { generatePath, matchPath } from 'react-router'
 
 export const navigation = [
   { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
@@ -10,9 +11,10 @@ const pageTitles: Record<string, string> = {
   '/dashboard': 'Children overview',
 }
 
-export const childProfilePath = (id: string) => `/dashboard/children/${encodeURIComponent(id)}`
+export const childProfileRoute = '/dashboard/children/:childId'
+export const childProfilePath = (id: string) => generatePath(childProfileRoute, { childId: id })
 
 export function pageTitle(pathname: string) {
-  if (/^\/dashboard\/children\/[^/]+\/?$/.test(pathname)) return 'Child profile'
-  return pageTitles[pathname] ?? 'Page not found'
+  if (matchPath(childProfileRoute, pathname)) return 'Child profile'
+  return Object.entries(pageTitles).find(([route]) => matchPath(route, pathname))?.[1] ?? 'Page not found'
 }
