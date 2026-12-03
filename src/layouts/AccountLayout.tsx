@@ -21,14 +21,14 @@ export function AccountLayout() {
         <p className="muted">CLMS · Children’s Location Monitoring System</p>
       </aside>
       <div className="account-panel">
-        <div className="account-top"><span className="pill">Interface demo</span><ButtonLink to="/dashboard" variant="secondary">View demo overview</ButtonLink></div>
+        <div className="account-top"><span className="pill">Demo 1</span><ButtonLink to="/dashboard" variant="secondary">Overview</ButtonLink></div>
         <main id="main-content" tabIndex={-1} className="account-content">
           <nav className="account-tabs" aria-label="Account pages">
             <NavLink to="/login">Sign in</NavLink><NavLink to="/register">Sign up</NavLink><NavLink to="/mfa">MFA</NavLink>
           </nav>
           <Outlet />
         </main>
-        <footer className="account-footer">Authentication and backend integration are not implemented.</footer>
+        <footer className="account-footer">CLMS · Parent access</footer>
       </div>
     </div>
   )

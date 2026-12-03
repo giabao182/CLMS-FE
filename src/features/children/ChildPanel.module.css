@@ -1,0 +1,37 @@
+.workspace {
+  display: grid;
+  gap: 20px;
+}
+
+.workspace h2 {
+  margin-bottom: 14px;
+}
+
+.currentLocation,
+.lastLocation {
+  border-left: 3px solid var(--primary);
+  padding: 10px 14px;
+  background: var(--primary-soft);
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+
+.lastLocation {
+  border-left-color: var(--unknown);
+  background: #fffbeb;
+}
+
+.activeAlert {
+  border-left: 3px solid var(--outside);
+  background: #fef2f2;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+
+.pairingDetails {
+  overflow-wrap: anywhere;
+}
+
+.pairingDetails dd {
+  margin: 0 0 12px;
+}
