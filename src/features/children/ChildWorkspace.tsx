@@ -4,7 +4,7 @@ import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { ChildPanel } from './ChildPanel'
 
-export type ChildPage = 'dashboard' | 'tracking' | 'geofences' | 'devices' | 'alerts'
+export type ChildPage = 'tracking' | 'geofences' | 'devices' | 'alerts'
 
 export function ChildWorkspace({ page }: { page: ChildPage }) {
   const session = useSession()

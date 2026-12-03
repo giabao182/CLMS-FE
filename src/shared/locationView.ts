@@ -1,12 +1,14 @@
 import type { ChildData } from './api/types'
 
+export const childRefreshIntervalMs = 2000
+
 export function locationView(data: ChildData, now: number, connectionFailed: boolean) {
-  const timestamp = data.location ? Date.parse(data.location.updatedAt) : NaN
-  const age = now - timestamp
-  const fresh = Number.isFinite(age) && age >= 0 && age <= 5000
+  const fresh = !connectionFailed && data.location !== null && data.locationStatus === 'FRESH'
   const consistent = data.consistent !== false
+  const recentWrite = data.monitoringWriteAt !== undefined && now - data.monitoringWriteAt < childRefreshIntervalMs
+  const verified = !connectionFailed && (recentWrite || (consistent && fresh))
   const result = data.snapshot.monitoringEnabled
-    ? connectionFailed || !consistent || !fresh ? 'UNKNOWN' : data.snapshot.result ?? 'UNKNOWN'
+    ? verified ? data.snapshot.result ?? 'UNKNOWN' : 'UNKNOWN'
     : null
   return { fresh, consistent, result, alert: result === 'OUTSIDE' ? data.snapshot.activeAlert : null }
 }

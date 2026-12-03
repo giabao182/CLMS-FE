@@ -2,6 +2,7 @@ export interface Account { id: string; email: string }
 export interface ChildProfile { id: string; displayName: string }
 export interface Point { lat: number; lon: number }
 export interface Position extends Point { updatedAt: string }
+export type LocationStatus = 'FRESH' | 'LAST_KNOWN' | 'UNAVAILABLE'
 export interface Pairing { deviceId: string; thingId: string; pairedAt: string }
 export type Geofence =
   | { type: 'CIRCLE'; center: Point; radiusMeters: number }
@@ -18,6 +19,8 @@ export interface ChildData {
   profile: ChildProfile
   pairing: Pairing | null
   location: Position | null
+  locationStatus: LocationStatus
   snapshot: MonitoringSnapshot
   consistent?: boolean
+  monitoringWriteAt?: number
 }

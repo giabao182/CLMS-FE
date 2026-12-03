@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { LogOut } from 'lucide-react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { Brand } from '../components/Brand'
@@ -12,6 +12,8 @@ export function AppLayout() {
   const session = useSession()
   const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState('')
+  const main = useRef<HTMLElement>(null)
+  useEffect(() => main.current?.focus({ preventScroll: true }), [])
   const logout = async () => {
     setSigningOut(true)
     setError('')
@@ -43,7 +45,7 @@ export function AppLayout() {
           <span className="breadcrumb">Parent workspace <span aria-hidden="true">/</span> <strong>{pageTitles[pathname] ?? 'Page not found'}</strong></span>
           <Button variant="secondary" disabled={signingOut} onClick={() => void logout()}>{signingOut ? 'Signing out…' : 'Sign out'} <LogOut size={16} aria-hidden="true" /></Button>
         </header>
-        <main id="main-content" tabIndex={-1} className="app-content">
+        <main ref={main} id="main-content" tabIndex={-1} className="app-content">
           {error && <p role="alert" className="field-error">{error}</p>}
           <Outlet />
         </main>
