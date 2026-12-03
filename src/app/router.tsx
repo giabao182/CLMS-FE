@@ -12,6 +12,8 @@ import { DevicesPage } from '../features/devices/DevicesPage'
 import { AlertsPage } from '../features/alerts/AlertsPage'
 import { NotFoundPage } from '../features/not-found/NotFoundPage'
 import { pageTitles } from './navigation'
+import { SessionProvider } from './SessionProvider'
+import { SessionGuard } from './SessionGuard'
 
 function RouteAccessibility() {
   const { pathname } = useLocation()
@@ -26,6 +28,7 @@ function RouteAccessibility() {
 export function AppRouter() {
   return (
     <BrowserRouter>
+      <SessionProvider>
       <RouteAccessibility />
       <Routes>
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
@@ -34,6 +37,7 @@ export function AppRouter() {
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/mfa" element={<MfaPage />} />
         </Route>
+        <Route element={<SessionGuard />}>
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/tracking" element={<TrackingPage />} />
@@ -42,7 +46,9 @@ export function AppRouter() {
           <Route path="/alerts" element={<AlertsPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
+      </Route>
       </Routes>
+      </SessionProvider>
     </BrowserRouter>
   )
 }

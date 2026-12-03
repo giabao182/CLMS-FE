@@ -4,26 +4,26 @@ Frontend môn Công nghệ phần mềm nâng cao (CNPMNC), Assignment 3. Websit
 
 **Ngôn ngữ giao diện: tiếng Anh (English).** Áp dụng cho tất cả màn hình, điều hướng, label, lỗi, thông báo demo và nhãn dữ liệu mock. Tài liệu trao đổi nội bộ có thể viết tiếng Việt. Hai thành viên FE và AI hỗ trợ phải giữ quy ước này khi phát triển feature mới.
 
-Hiện tại là **bộ khung demo**: tám trang placeholder, router và layout dùng chung. Chưa có backend, bản đồ thật, nguồn vị trí, Arduino Cloud/MQTT, đăng nhập, đăng ký hoặc MFA thật. Không có route guard; mọi route đều mở để phát triển. Các trường tài khoản chỉ minh họa input, không gửi hoặc lưu dữ liệu; không nhập thông tin thật. Nhãn trạng thái tại Theo dõi là mẫu component, không phải trạng thái thiết bị.
+**Demo 1 integration.** This checkout uses the real NestJS parent API for registration, login/logout, child profiles, device pairing, last known location and geofence monitoring. The browser manages the session cookie. MFA and historical alerts/read status are not part of this API. The map is a coordinate view, not a street basemap; GPS is received by the backend, not sent by the website. Use fictitious accounts and devices for review.
 
-## Cài đặt và chạy
+## Run Demo 1 locally
 
-Dùng Node.js 24 và npm 11 (môi trường bàn giao: Node 24.21.0, npm 11.19.0).
+1. From the parent repository, start the backend following `backend/README.md`. The default API listens on loopback port 3000.
+2. In the frontend, run `npm ci` and `npm run dev`, then open the Vite URL as `http://localhost:5173` (use the port Vite prints and keep the host `localhost`). Vite proxies browser requests from `/api` to the backend; set `CLMS_API_TARGET` in the frontend shell if the backend port differs.
+3. Register fictitious parent accounts, then seed the demo child profiles per `docs/api/demo-1-parent-api.md` in the parent repository. Use the same backend database for seeding and pairing-code issuance.
+4. Sign in, choose a child, then try name changes, pairing, location and circle/four-point zone monitoring. The Alerts page displays the current outside-zone episode only.
 
-```powershell
-npm ci
-npm run dev
-```
-
-Mở URL Vite in ra trong terminal (thường là http://localhost:5173). `/` chuyển tới `/dashboard` cho demo, không yêu cầu đăng nhập.
+Verification from `frontend`:
 
 ```powershell
 npm run lint
 npm run build
-npm run preview
+node --test tests/demo-1.test.mjs
+$env:CLMS_TEST_BACKEND_DIR = (Resolve-Path '..\backend').Path
+node tests/smoke-demo-1.mjs
 ```
 
-`build` kiểm tra TypeScript và tạo `dist/`. `preview` xem bản build tại URL trong terminal. Khi deploy, hosting phải fallback các URL ứng dụng về `index.html` để mở trực tiếp hoặc tải lại route con (BrowserRouter). Không dùng preview server làm production server.
+The smoke test needs a compiled backend with dependencies and Chrome (or `CLMS_TEST_CHROME`). It starts isolated loopback processes and a throwaway SQLite database/browser profile. For deployed builds, configure a same-origin reverse proxy for `/api` (strip the prefix and preserve the browser-facing host) and SPA fallback for UI routes. The Vite development proxy is not a production server.
 
 ## Route và phân công
 
@@ -38,7 +38,7 @@ npm run preview
 | S07 Liên kết thiết bị | `/devices` | Bảo | `devices/` |
 | S08 Cảnh báo | `/alerts` | Bảo | `alerts/` |
 
-Sidebar có Tổng quan, Theo dõi, Thiết bị, Cảnh báo. Thiết lập vùng mở từ Theo dõi, không có mục sidebar riêng. Route không khớp hiển thị trang 404 có liên kết về tổng quan. Header có liên kết mở các trang tài khoản; tab tài khoản cho phép xem đủ S01–S03.
+The Dashboard, Tracking, Devices and Alerts sections require a parent session. Open Geofences from Tracking. The MFA route is an informational placeholder and is not part of sign-in.
 
 ## Tổ chức và cách chia việc
 
