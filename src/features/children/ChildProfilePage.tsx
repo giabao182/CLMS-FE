@@ -28,7 +28,7 @@ function ChildProfileEditor({ childId }: { childId: string }) {
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
   const [alert, setAlert] = useState<ActiveAlert | null>(null)
-  const showAlert = useCallback((next: ActiveAlert | null) =>
+  const syncAlert = useCallback((next: ActiveAlert | null) =>
     setAlert((current) => current?.id === next?.id ? current : next), [])
   const pendingSave = useRef<AbortController | null>(null)
   const { syncChild } = useSession()
@@ -115,7 +115,7 @@ function ChildProfileEditor({ childId }: { childId: string }) {
           {notice && <p role="status">{notice}</p>}
         </form>
       </Card>
-      <ChildDevice profile={load.profile} onUnavailable={markUnavailable} onAlertChange={showAlert} />
+      <ChildDevice profile={load.profile} onUnavailable={markUnavailable} onAlertChange={syncAlert} />
     </div>}
   </>
 }

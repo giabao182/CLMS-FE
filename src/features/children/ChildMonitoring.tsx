@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { api, ApiError } from '../../shared/api/client'
@@ -59,8 +59,8 @@ export function ChildMonitoring({ childId, paired, onUnavailable, onAlertChange 
 
   const { location, fresh } = locationFeed
   const { result: displayedResult, alert } = monitoringView({ snapshot, refreshFailed: geofenceFeed.failed, fresh })
-  useEffect(() => onAlertChange(alert), [alert, onAlertChange])
-  useEffect(() => () => onAlertChange(null), [onAlertChange])
+  useLayoutEffect(() => onAlertChange(alert), [alert, onAlertChange])
+  useLayoutEffect(() => () => onAlertChange(null), [onAlertChange])
 
   const writeSnapshot = async (write: (signal: AbortSignal) => Promise<GeofenceSnapshot>, onFailure: (failure: unknown) => void) => {
     if (pendingWrite.current) return null

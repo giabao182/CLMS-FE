@@ -12,7 +12,8 @@ const through = process.argv[2] ?? stages.at(-1)
 assert(stages.includes(through))
 const reached = (stage) => stages.indexOf(through) >= stages.indexOf(stage)
 
-const banner = '[aria-label="Out-of-area alert"]'
+const bannerSelector = '[aria-label="Out-of-area alert"]'
+const banner = JSON.stringify(bannerSelector)
 const pause = (ms) => new Promise((done) => setTimeout(done, ms))
 
 await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wait, waitText, go, onPage, fill, click, send }) => {
@@ -37,13 +38,13 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   }
   const waitStatus = (expected) => wait(`document.querySelector('[aria-label="Monitoring status"]')?.innerText.trim().replace(/\\s+/g, " ") === ${JSON.stringify(expected)}`,
     `monitoring status ${expected}`)
-  const bannerCount = () => evaluate(`document.querySelectorAll(${JSON.stringify(banner)}).length`)
+  const bannerCount = () => evaluate(`document.querySelectorAll(${banner}).length`)
   const bannerView = () => evaluate(`(() => {
-    const node = document.querySelector(${JSON.stringify(banner)})
+    const node = document.querySelector(${banner})
     return node && { text: node.innerText.trim().replace(/\\s+/g, " "), time: node.querySelector('time')?.getAttribute('datetime') }
   })()`)
-  const waitBanner = () => wait(`Boolean(document.querySelector(${JSON.stringify(banner)}))`, 'out-of-area banner')
-  const waitNoBanner = () => wait(`!document.querySelector(${JSON.stringify(banner)})`, 'no out-of-area banner')
+  const waitBanner = () => wait(`Boolean(document.querySelector(${banner}))`, 'out-of-area banner')
+  const waitNoBanner = () => wait(`!document.querySelector(${banner})`, 'no out-of-area banner')
 
   await go('/login')
   await signIn(emailA)
@@ -84,6 +85,23 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
     await waitStatus(expected)
     assert.equal(await bannerCount(), 0, `No banner while the page shows ${expected}`)
   }
+  const currentAlert = async (lat, lon) => {
+    await reportGps(lat, lon)
+    return (await readSnapshot()).activeAlert
+  }
+  const watchFrames = () => evaluate(`(() => {
+    window.mismatchedFrames = []
+    const watch = () => {
+      const status = document.querySelector('[aria-label="Monitoring status"]')?.innerText ?? ''
+      if (status.includes('Outside zone') !== Boolean(document.querySelector(${banner}))) window.mismatchedFrames.push(status)
+      requestAnimationFrame(watch)
+    }
+    requestAnimationFrame(watch)
+  })()`)
+  const assertFramesAgree = async () => assert.deepEqual(await evaluate('window.mismatchedFrames'), [],
+    'Every painted frame shows the banner exactly when the status reads Outside zone')
+  const assertNoReassurance = async () => assert.equal(await evaluate('document.body.innerText.toLowerCase().includes("safe")'), false,
+    'The page never describes the child as safe')
 
   assert.equal(await writeFromPage('PUT', geofencePath, { type: 'CIRCLE', center: { lat: 10.77, lon: 106.66 }, radiusMeters: 100 }), 200)
   const code = runCli('issue-pairing-code', childId, deviceId, thingId)
@@ -91,6 +109,7 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   await click('Open profile')
   await onPage(profilePath)
   await waitText('Edit geofence')
+  await watchFrames()
   await click('Turn monitoring on')
   await waitStatus('Monitoring on Unknown')
   await reportGps(...inside)
@@ -106,7 +125,7 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   assert(firstBanner.text.includes('Demo Child A'), 'The banner names the child')
   assert(firstBanner.text.includes('10.8, 106.7'), 'The banner gives the position that opened the alert')
   assert.equal(firstBanner.time, openedAt)
-  assert.equal(await evaluate(`Boolean(document.querySelector(${JSON.stringify(banner)}).compareDocumentPosition(document.querySelector('input[name=displayName]')) & Node.DOCUMENT_POSITION_FOLLOWING)`), true,
+  assert.equal(await evaluate(`Boolean(document.querySelector(${banner}).compareDocumentPosition(document.querySelector('input[name=displayName]')) & Node.DOCUMENT_POSITION_FOLLOWING)`), true,
     'The banner sits above the profile cards')
   await reportGps(10.81, 106.71)
   await reportGps(10.82, 106.72)
@@ -114,12 +133,14 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   assert.equal((await readSnapshot()).activeAlert.id, firstAlert.id)
   assert.deepEqual(await bannerView(), firstBanner)
   assert.equal(await bannerCount(), 1)
+  await assertFramesAgree()
   console.log('PASS banner: a confirmed exit shows one banner at the top with the child, opening position, and time, unchanged by later outside reports.')
   if (!reached('episode')) return
 
   await reportGps(...inside)
   await waitStatus('Monitoring on Inside zone')
   await waitNoBanner()
+  await assertNoReassurance()
   assert.equal((await readSnapshot()).activeAlert, null)
   const reopenedAt = await reportGps(10.83, 106.73)
   await waitStatus('Monitoring on Outside zone')
@@ -131,6 +152,7 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   assert.notEqual(secondBanner.time, firstBanner.time)
   assert(secondBanner.text.includes('10.83, 106.73'), 'The new banner gives the position that opened the new alert')
   assert.equal(await bannerCount(), 1)
+  await assertFramesAgree()
   console.log('PASS episode: an inside report clears the banner, and the next exit shows a new alert with its own position and time.')
   if (!reached('expiry')) return
 
@@ -140,7 +162,8 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   await statusWithoutBanner('Monitoring on Unknown')
   await evaluate('window.restoreFetch()')
   await waitText('Last known location')
-  assert.equal(await evaluate(`Boolean(document.querySelector('time[datetime="${reopenedAt}"]:not(${banner} time)'))`), true,
+  await assertNoReassurance()
+  assert.equal(await evaluate(`Boolean(document.querySelector('time[datetime="${reopenedAt}"]:not(${bannerSelector} time)'))`), true,
     'The last known marker keeps its timestamp')
   assert.deepEqual(await readSnapshot().then(({ result, activeAlert }) => ({ result, activeAlert })), { result: 'UNKNOWN', activeAlert: null })
   await reportGps(10.84, 106.74)
@@ -148,6 +171,7 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   await waitBanner()
   assert.equal((await readSnapshot()).activeAlert.id, secondAlert.id)
   assert.deepEqual(await bannerView(), secondBanner)
+  await assertFramesAgree()
   console.log('PASS expiry: expired GPS shows Unknown and the last known marker without a banner, and a fresh outside report restores the same alert.')
   if (!reached('controls')) return
 
@@ -155,11 +179,10 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   await reportGps(10.84, 106.74)
   await waitText('Monitoring status could not be refreshed.')
   await statusWithoutBanner('Monitoring on Unknown')
-  assert.equal((await readSnapshot()).result, 'OUTSIDE', 'The server still holds the alert while the page cannot refresh')
+  assert.equal((await currentAlert(10.84, 106.74)).id, secondAlert.id, 'The server still holds the alert while the page cannot refresh')
   await evaluate('window.restoreFetch()')
-  await reportGps(10.84, 106.74)
   await waitBanner()
-  assert.equal((await readSnapshot()).activeAlert.id, secondAlert.id)
+  assert.equal((await currentAlert(10.84, 106.74)).id, secondAlert.id)
 
   await fill('centerLat', '10.85')
   await fill('centerLon', '106.75')
@@ -178,8 +201,10 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   await click('Save geofence')
   await waitStatus('Monitoring on Outside zone')
   await waitBanner()
-  const thirdAlert = (await readSnapshot()).activeAlert
+  const thirdAlert = await currentAlert(10.85, 106.75)
   assert(![firstAlert.id, secondAlert.id].includes(thirdAlert.id), 'A save that puts the child outside opens a new alert')
+  const thirdBanner = await bannerView()
+  assert.equal(thirdBanner.time, thirdAlert.location.updatedAt)
   await click('Turn monitoring off')
   await waitStatus('Monitoring off')
   await waitNoBanner()
@@ -188,23 +213,33 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   await click('Turn monitoring on')
   await waitStatus('Monitoring on Outside zone')
   await waitBanner()
-  assert.notEqual((await readSnapshot()).activeAlert.id, thirdAlert.id)
+  const fourthAlert = await currentAlert(10.85, 106.75)
+  assert.notEqual(fourthAlert.id, thirdAlert.id)
+  const fourthBanner = await bannerView()
+  assert.equal(fourthBanner.time, fourthAlert.location.updatedAt)
+  assert.notEqual(fourthBanner.time, thirdBanner.time)
+  await assertFramesAgree()
   console.log('PASS controls: a failed refresh hides the banner, saves apply the alert from the response, and monitoring off then on opens a new alert.')
   if (!reached('access')) return
 
-  const outsideAlert = (await readSnapshot()).activeAlert
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false })
   await reportGps(10.85, 106.75)
   await send('Page.reload')
   await onPage(profilePath)
+  await watchFrames()
   await waitBanner()
-  assert.equal((await readSnapshot()).activeAlert.id, outsideAlert.id)
+  assert.equal((await currentAlert(10.85, 106.75)).id, fourthAlert.id)
   assert.deepEqual(await evaluate(`(() => {
-    const rect = document.querySelector(${JSON.stringify(banner)}).getBoundingClientRect()
-    return { visible: rect.top >= 0 && rect.bottom <= innerHeight, overflow: document.documentElement.scrollWidth > innerWidth }
-  })()`), { visible: true, overflow: false })
+    const node = document.querySelector(${banner})
+    const rect = node.getBoundingClientRect()
+    return {
+      scrolled: scrollY, afterHeader: Boolean(node.previousElementSibling?.querySelector('h1')),
+      visible: rect.top >= 0 && rect.bottom <= innerHeight, overflow: document.documentElement.scrollWidth > innerWidth,
+    }
+  })()`), { scrolled: 0, afterHeader: true, visible: true, overflow: false })
   await send('Emulation.clearDeviceMetricsOverride')
-  assert.equal(await evaluate('document.body.innerText.toLowerCase().includes("safe")'), false, 'The page never describes the child as safe')
+  await assertNoReassurance()
+  await assertFramesAgree()
 
   await click('Sign out')
   await signIn(emailB)
