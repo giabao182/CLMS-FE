@@ -13,6 +13,7 @@ export function PresentationMotion() {
 
     const animations = new Set<Animation>()
     const revealed = new WeakSet<Element>()
+    const observed = new WeakSet<Element>()
     const play = (element: Element, delay = 0) => {
       if (preference.matches || revealed.has(element)) return
       revealed.add(element)
@@ -32,30 +33,46 @@ export function PresentationMotion() {
     }, { threshold: 0.08 })
 
     const scan = () => {
+      if (preference.matches) return
       main.querySelectorAll('.card, article, .page-heading, section > ul > li').forEach((element) => {
-        if (!revealed.has(element)) observer.observe(element)
+        if (!revealed.has(element) && !observed.has(element)) {
+          observed.add(element)
+          observer.observe(element)
+        }
       })
     }
     scan()
     const mutations = new MutationObserver(scan)
     mutations.observe(main, { childList: true, subtree: true })
-    const stop = () => {
-      if (preference.matches) animations.forEach((animation) => animation.cancel())
+    const onPreferenceChange = () => {
+      if (preference.matches) {
+        observer.disconnect()
+        animations.forEach((animation) => animation.cancel())
+      } else {
+        scan()
+      }
     }
-    preference.addEventListener('change', stop)
+    preference.addEventListener('change', onPreferenceChange)
     return () => {
       observer.disconnect()
       mutations.disconnect()
       animations.forEach((animation) => animation.cancel())
-      preference.removeEventListener('change', stop)
+      preference.removeEventListener('change', onPreferenceChange)
     }
   }, [pathname])
 
   useEffect(() => {
     const halo = haloRef.current
     if (!halo) return
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const coarsePointer = window.matchMedia('(hover: none), (pointer: coarse)')
     let frame = 0
+    const hide = () => {
+      cancelAnimationFrame(frame)
+      halo.dataset.visible = 'false'
+    }
     const move = (event: PointerEvent) => {
+      if (reducedMotion.matches || coarsePointer.matches) return
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
         halo.style.transform = `translate3d(${event.clientX - 22}px, ${event.clientY - 22}px, 0)`
@@ -64,13 +81,14 @@ export function PresentationMotion() {
         halo.dataset.visible = 'true'
       })
     }
-    const hide = () => { halo.dataset.visible = 'false' }
     window.addEventListener('pointermove', move, { passive: true })
     document.documentElement.addEventListener('pointerleave', hide)
+    reducedMotion.addEventListener('change', hide)
     return () => {
       cancelAnimationFrame(frame)
       window.removeEventListener('pointermove', move)
       document.documentElement.removeEventListener('pointerleave', hide)
+      reducedMotion.removeEventListener('change', hide)
     }
   }, [])
 

@@ -115,13 +115,11 @@ export function GeofencesPage() {
   }
 
   const updateDraft = (updater: (current: GeofenceFormDraft) => GeofenceFormDraft) => {
-    setDraft((current) => {
-      const next = updater(current)
-      if (submitted) {
-        setErrors(validateAndBuildGeofence(editingId ?? 'preview', next).errors)
-      }
-      return next
-    })
+    const next = updater(draft)
+    setDraft(next)
+    if (submitted) {
+      setErrors(validateAndBuildGeofence(editingId ?? 'preview', next).errors)
+    }
   }
 
   const focusFirstError = (validationErrors: GeofenceValidationErrors) => {

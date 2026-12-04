@@ -70,22 +70,24 @@ export function AlertsPage() {
   }
 
   const toggleRead = (alertId: string) => {
-    let nextMessage = ''
+    const target = data.alerts.find((alert) => alert.id === alertId)
+    if (!target) return
+    const markingRead = target.readAt === null
     setData((current) => ({
       ...current,
       alerts: current.alerts.map((alert) => {
         if (alert.id !== alertId) return alert
-        if (alert.readAt === null) {
-          nextMessage =
-            'Alert marked as read in local demo state. Reading an alert does not mean the child is back inside the zone or monitoring has recovered.'
-          return { ...alert, readAt: current.asOf }
-        }
-        nextMessage = 'Alert marked as unread in local demo state.'
-        return { ...alert, readAt: null }
+        return alert.readAt === null
+          ? { ...alert, readAt: current.asOf }
+          : { ...alert, readAt: null }
       }),
     }))
     setIsModified(true)
-    if (nextMessage) setStatusNotice(nextMessage)
+    setStatusNotice(
+      markingRead
+        ? 'Alert marked as read in local demo state. Reading an alert does not mean the child is back inside the zone or monitoring has recovered.'
+        : 'Alert marked as unread in local demo state.',
+    )
   }
 
   const markAllRead = () => {

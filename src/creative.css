@@ -71,7 +71,7 @@ h3 { letter-spacing: -.02em; }
 .button--secondary:hover { background: #eae5f3; border-color: var(--primary); }
 .button:not(:disabled):active { transform: scale(.97); }
 .button svg { transition: transform .3s var(--motion-ease); }
-.button:hover svg { transform: translateX(2px); }
+.button:not(:disabled):hover svg:last-child:not(:first-child) { transform: translateX(2px); }
 .card { box-shadow: 0 2px 2px #19191c02; padding: 28px; }
 .input { border-color: #b8b5bf; border-radius: 10px; transition: border-color .2s, box-shadow .2s; }
 .input:focus-visible { border-color: var(--primary); box-shadow: 0 0 0 4px #51408012; }
@@ -121,7 +121,6 @@ h3 { letter-spacing: -.02em; }
   from { opacity: 0; transform: translateY(18px); }
   to { opacity: 1; transform: translateY(0); }
 }
-.page-heading { animation: clms-enter .65s var(--motion-ease) both; }
 .app-content > section, .app-content > .card, .account-content > form {
   animation: clms-enter .75s .08s var(--motion-ease) both;
 }

@@ -58,14 +58,15 @@ export function TrackingPage() {
   }
 
   const toggleMonitoring = (deviceLinkId: string, childName: string) => {
-    let nextNotice = ''
+    const target = data.trackingStates.find((state) => state.deviceLinkId === deviceLinkId)
+    if (!target) return
+    const turningOff = target.monitoring === 'ON'
     setData((current) => {
       const nextStates = current.trackingStates.map((state) => {
         if (state.deviceLinkId !== deviceLinkId) return state
         if (state.monitoring === 'ON') {
           const preservedFix =
             state.location.status !== 'UNKNOWN' ? state.location.fix : state.lastKnownFix
-          nextNotice = `Monitoring turned off in local demo for ${childName}. Location is now marked Unknown (not evaluated). Turning monitoring off does not power off or disconnect the device.`
           return {
             ...state,
             monitoring: 'OFF' as const,
@@ -82,7 +83,6 @@ export function TrackingPage() {
         // Turning monitoring on triggers an immediate evaluation request; without a backend evaluator,
         // the frontend must never infer INSIDE from coordinates alone.
         const reason = state.activeGeofenceId ? ('NO_FIX' as const) : ('NO_GEOFENCE' as const)
-        nextNotice = `Monitoring turned on in local demo for ${childName}. An immediate location check would be requested, but no backend evaluator is connected so location remains Unknown.`
         return {
           ...state,
           monitoring: 'ON' as const,
@@ -97,7 +97,11 @@ export function TrackingPage() {
       return { ...current, trackingStates: nextStates }
     })
     setIsModified(true)
-    if (nextNotice) setStatusNotice(nextNotice)
+    setStatusNotice(
+      turningOff
+        ? `Monitoring turned off in local demo for ${childName}. Location is now marked Unknown (not evaluated). Turning monitoring off does not power off or disconnect the device.`
+        : `Monitoring turned on in local demo for ${childName}. An immediate location check would be requested, but no backend evaluator is connected so location remains Unknown.`,
+    )
   }
 
   return (
@@ -155,7 +159,7 @@ export function TrackingPage() {
         {dataState === 'loaded' && (
           <div className={styles.layout}>
             <div className={styles.mapCard}>
-              <Card className={styles.mapCard}>
+              <Card>
                 <div className={styles.mapHeader}>
                   <div>
                     <h2>Schematic coordinate plot</h2>
