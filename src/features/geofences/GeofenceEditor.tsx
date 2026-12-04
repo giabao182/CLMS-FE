@@ -16,11 +16,13 @@ function parsePoint(fields: Fields): Point | null {
   return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null
 }
 
-export function GeofenceEditor({ geofence, location, fresh, busy, onInvalid, onSave }: {
+export function GeofenceEditor({ geofence, location, fresh, busy, serverError, onEdit, onInvalid, onSave }: {
   geofence: Geofence | null
   location: Position | null
   fresh: boolean
   busy: boolean
+  serverError?: string
+  onEdit?: () => void
   onInvalid?: () => void
   onSave: (geofence: Geofence) => Promise<void>
 }) {
@@ -41,8 +43,16 @@ export function GeofenceEditor({ geofence, location, fresh, busy, onInvalid, onS
   if (type === 'POLYGON' && first && second && third && fourth) {
     draft = { type, points: [first, second, third, fourth] }
   }
-  const updatePoint = (index: number, field: keyof Fields, value: string) => setPoints((current) => current.map((point, i) => i === index ? { ...point, [field]: value } : point))
+  const clearErrors = () => {
+    if (error) setError('')
+    onEdit?.()
+  }
+  const updatePoint = (index: number, field: keyof Fields, value: string) => {
+    clearErrors()
+    setPoints((current) => current.map((point, i) => i === index ? { ...point, [field]: value } : point))
+  }
   const pick = (point: Point) => {
+    clearErrors()
     const rounded = { lat: Number(point.lat.toFixed(6)), lon: Number(point.lon.toFixed(6)) }
     if (type === 'CIRCLE') setCenter(toFields(rounded))
     else {
@@ -67,7 +77,7 @@ export function GeofenceEditor({ geofence, location, fresh, busy, onInvalid, onS
       <fieldset disabled={busy} className={styles.fields}>
         <legend>Area definition</legend>
         <label htmlFor="shape">Shape</label>
-        <select id="shape" className="input" value={type} onChange={(event) => { setType(event.target.value as 'CIRCLE' | 'POLYGON'); setError('') }}><option value="CIRCLE">Circle</option><option value="POLYGON">Four-point polygon</option></select>
+        <select id="shape" className="input" value={type} onChange={(event) => { setType(event.target.value as 'CIRCLE' | 'POLYGON'); clearErrors() }}><option value="CIRCLE">Circle</option><option value="POLYGON">Four-point polygon</option></select>
         <CoordinateMap
           location={location}
           fresh={fresh}
@@ -79,9 +89,9 @@ export function GeofenceEditor({ geofence, location, fresh, busy, onInvalid, onS
           onPick={pick}
         />
         {type === 'CIRCLE' ? <>
-          <div className={styles.coordinates}><Input label="Center latitude" type="number" step="any" min={-90} max={90} value={center.lat} onChange={(event) => setCenter({ ...center, lat: event.target.value })} required />
-            <Input label="Center longitude" type="number" step="any" min={-180} max={180} value={center.lon} onChange={(event) => setCenter({ ...center, lon: event.target.value })} required /></div>
-          <Input label="Radius (meters)" type="number" step="any" value={radius} onChange={(event) => setRadius(event.target.value)} required />
+          <div className={styles.coordinates}><Input label="Center latitude" type="number" step="any" min={-90} max={90} value={center.lat} onChange={(event) => { clearErrors(); setCenter({ ...center, lat: event.target.value }) }} required />
+            <Input label="Center longitude" type="number" step="any" min={-180} max={180} value={center.lon} onChange={(event) => { clearErrors(); setCenter({ ...center, lon: event.target.value }) }} required /></div>
+          <Input label="Radius (meters)" type="number" step="any" value={radius} onChange={(event) => { clearErrors(); setRadius(event.target.value) }} required />
         </> : <>
           <label htmlFor="map-vertex">Next map click sets</label><select id="map-vertex" className="input" value={vertex} onChange={(event) => setVertex(Number(event.target.value))}>{points.map((_, i) => <option key={i} value={i}>Point {i + 1}</option>)}</select>
           {points.map((point, index) => <div className={styles.coordinates} key={index}>
@@ -90,7 +100,7 @@ export function GeofenceEditor({ geofence, location, fresh, busy, onInvalid, onS
           </div>)}
         </>}
       </fieldset>
-      {error && <p role="alert" className="field-error">{error}</p>}
+      {(error || serverError) && <p role="alert" className="field-error">{error || serverError}</p>}
       <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save geofence'}</Button>
     </form>
   </Card>

@@ -28,13 +28,13 @@ export function CoordinateMap({ location, fresh, geofence, onPick, disabled, dra
   const [cursor, setCursor] = useState({ x: mapWidth / 2, y: mapHeight / 2 })
   const circle = geofence?.type === 'CIRCLE' ? circlePoints(geofence) : []
   const polygon = geofence?.type === 'POLYGON' ? geofence.points : []
-  const projectionForSavedArea = () => mapProjection([...circle, ...(location ? [location] : [])], polygon)
+  const projectionForSavedArea = () => mapProjection(location ? [location] : [], circle.length ? circle : polygon)
   const [pickerProjection, setPickerProjection] = useState(projectionForSavedArea)
   const markers = draftPoints?.flatMap((item, index) => (item ? [{ point: item, label: String(index + 1) }] : [])) ?? []
   if (!onPick && !location && !geofence) return null
 
   const projection = onPick ? pickerProjection : projectionForSavedArea()
-  const boundary = circle.length ? circle.map(projection.project) : projection.projectPath(polygon)
+  const boundary = circle.length ? projection.projectPath(circle) : projection.projectPath(polygon)
   const circleDraft = draftCircle ? circlePoints(draftCircle) : []
   const point = location ? projection.project(location) : null
   const markerPoints = markers.map((item) => item.point)
@@ -42,7 +42,11 @@ export function CoordinateMap({ location, fresh, geofence, onPick, disabled, dra
   const draftLine = projectedMarkers.length === 4 ? [...projectedMarkers, projectedMarkers[0]] : projectedMarkers
   const pointList = (points: Array<{ x: number; y: number }>) => points.map(({ x, y }) => `${x},${y}`).join(' ')
   const fitDraft = () => {
-    setPickerProjection(circleDraft.length ? mapProjection(circleDraft) : mapProjection([], markerPoints))
+    setPickerProjection(circleDraft.length ? mapProjection([], circleDraft) : mapProjection([], markerPoints))
+    setCursor({ x: mapWidth / 2, y: mapHeight / 2 })
+  }
+  const fitSaved = () => {
+    setPickerProjection(projectionForSavedArea())
     setCursor({ x: mapWidth / 2, y: mapHeight / 2 })
   }
   const markerLabel = fresh ? 'Current location' : 'Last known location'
@@ -77,7 +81,7 @@ export function CoordinateMap({ location, fresh, geofence, onPick, disabled, dra
       {Array.from({ length: 9 }, (_, index) => <path key={`x${index}`} d={`M ${index * 80} 0 V 360`} stroke="#e2e8f0" />)}
       {Array.from({ length: 5 }, (_, index) => <path key={`y${index}`} d={`M 0 ${index * 90} H 640`} stroke="#e2e8f0" />)}
       {boundary.length > 0 && <polygon points={pointList(boundary)} fill="#2563eb20" stroke="#2563eb" strokeWidth="2" />}
-      {circleDraft.length > 0 && <polygon points={pointList(circleDraft.map(projection.project))} fill="none" stroke="#1d4ed8" strokeWidth="2" strokeDasharray="6 4" />}
+      {circleDraft.length > 0 && <polygon points={pointList(projection.projectPath(circleDraft))} fill="none" stroke="#1d4ed8" strokeWidth="2" strokeDasharray="6 4" />}
       {showDraftPath && projectedMarkers.length > 1 && <polyline points={pointList(draftLine)} fill="none" stroke="#1d4ed8" strokeWidth="2" strokeDasharray="6 4" />}
       {projectedMarkers.map(({ x, y }, index) => <g key={markers[index].label}>
         <circle cx={x} cy={y} r="6" fill="#2563eb" stroke="white" strokeWidth="2" />
@@ -99,6 +103,7 @@ export function CoordinateMap({ location, fresh, geofence, onPick, disabled, dra
       : 'Coordinate view, north up.'}</p>
     {onPick && <div className={styles.actions}>
       <Button type="button" variant="secondary" disabled={disabled || (!markers.length && !draftCircle)} onClick={fitDraft}>Fit draft</Button>
+      <Button type="button" variant="secondary" disabled={disabled || (!location && !geofence)} onClick={fitSaved}>Fit saved area</Button>
       <Button type="button" variant="secondary" disabled={disabled} onClick={() => setPickerProjection(mapProjection([]))}>Show world view</Button>
     </div>}
   </div>

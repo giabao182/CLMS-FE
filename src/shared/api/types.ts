@@ -22,5 +22,7 @@ export interface ChildData {
   locationStatus: LocationStatus
   snapshot: MonitoringSnapshot
   consistent?: boolean
+  freshForMs?: number | null
+  freshUntil?: number
   monitoringWriteAt?: number
 }

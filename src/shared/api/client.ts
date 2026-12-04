@@ -24,8 +24,9 @@ export function errorText(error: unknown): string {
 }
 
 let authEpoch = 0
+const maxFreshGpsAgeMs = 5000
 
-export async function request<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal, protectedRequest = true): Promise<T> {
+async function requestResponse(path: string, method = 'GET', body?: unknown, signal?: AbortSignal, protectedRequest = true): Promise<Response> {
   const requestEpoch = authEpoch
   const response = await fetch(`/api${path}`, {
     method,
@@ -41,6 +42,11 @@ export async function request<T>(path: string, method = 'GET', body?: unknown, s
     }
     throw new ApiError(response.status)
   }
+  return response
+}
+
+export async function request<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal, protectedRequest = true): Promise<T> {
+  const response = await requestResponse(path, method, body, signal, protectedRequest)
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
 }
@@ -101,9 +107,16 @@ export const api = {
   async child(id: string, signal?: AbortSignal): Promise<ChildData> {
     const path = childPath(id)
     const readLocation = async () => {
-      const result = await request<{ childId: string; location: Position | null; locationStatus: LocationStatus }>(`${path}/location`, 'GET', undefined, signal)
+      const response = await requestResponse(`${path}/location`, 'GET', undefined, signal)
+      const result = await response.json() as { childId: string; location: Position | null; locationStatus: LocationStatus }
       if (result.childId !== id) throw new Error('Mismatched child response')
-      return result
+      if (result.locationStatus !== 'FRESH' || !result.location) {
+        return { ...result, freshForMs: null }
+      }
+      const serverTime = Date.parse(response.headers.get('Date') ?? '')
+      const updatedAt = Date.parse(result.location.updatedAt)
+      const age = Number.isFinite(serverTime) && Number.isFinite(updatedAt) ? Math.max(0, serverTime - updatedAt) : 0
+      return { ...result, freshForMs: Math.max(1, maxFreshGpsAgeMs + 1 - age) }
     }
     const readSnapshot = async () => assertSnapshotChild(id, await request<MonitoringSnapshot>(`${path}/geofence`, 'GET', undefined, signal))
     const [profile, pairing, initialLocation] = await Promise.all([
@@ -127,7 +140,8 @@ export const api = {
       alertConsistentWithLocation(afterLocation.location, snapshot)
     return {
       profile, pairing: pairing.pairing, location: afterLocation.location,
-      locationStatus: afterLocation.locationStatus, snapshot, consistent,
+      locationStatus: afterLocation.locationStatus, freshForMs: afterLocation.freshForMs,
+      snapshot, consistent,
     }
   },
 }

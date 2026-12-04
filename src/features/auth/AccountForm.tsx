@@ -15,16 +15,20 @@ export function AccountForm({ register = false }: { register?: boolean }) {
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [created, setCreated] = useState(false)
+  const [createdEmail, setCreatedEmail] = useState('')
   const controller = useRef<AbortController | null>(null)
+  const resultHeading = useRef<HTMLHeadingElement>(null)
   const session = useSession()
   const navigate = useNavigate()
   const location = useLocation()
   useEffect(() => () => controller.current?.abort(), [])
+  useEffect(() => {
+    if (createdEmail) resultHeading.current?.focus({ preventScroll: true })
+  }, [createdEmail])
 
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (busy) return
+    if (controller.current) return
     const validation = emailError(email)
       || (!password ? 'Enter your password.' : '')
       || (password.length > 128 ? 'Use at most 128 characters for the password.' : '')
@@ -38,8 +42,12 @@ export function AccountForm({ register = false }: { register?: boolean }) {
     let signedIn = false
     try {
       if (register) {
-        await api.register(email, password, active.signal)
-        if (!active.signal.aborted) { setCreated(true); setPassword(''); setConfirmation('') }
+        const account = await api.register(email, password, active.signal)
+        if (!active.signal.aborted) {
+          setCreatedEmail(account.email)
+          setPassword('')
+          setConfirmation('')
+        }
       } else {
         await api.login(email, password, active.signal)
         signedIn = true
@@ -56,14 +64,15 @@ export function AccountForm({ register = false }: { register?: boolean }) {
           : errorText(failure))
       }
     } finally {
+      if (controller.current === active) controller.current = null
       if (!active.signal.aborted) setBusy(false)
     }
   }
 
   return <>
     <PageHeader code={register ? 'S02' : 'S01'} title={register ? 'Sign up' : 'Sign in'} description={register ? 'Create your parent account.' : 'Access your parent workspace.'} />
-    {location.state?.signInRequired && !created && <p role="status">Please sign in to continue. Your session may have expired.</p>}
-    {created ? <div role="status"><h2>Account created</h2><p>Your account is ready. Child profiles are prepared by the demo team.</p><Link to="/login">Sign in</Link></div> : <AuthForm onSubmit={submit} aria-busy={busy}>
+    {location.state?.signInRequired && !createdEmail && <p role="status">Please sign in to continue. Your session may have expired.</p>}
+    {createdEmail ? <div role="status"><h2 ref={resultHeading} tabIndex={-1}>Account created</h2><p>Your account for {createdEmail} is ready. Child profiles are prepared by the demo team.</p><Link to="/login">Sign in</Link></div> : <AuthForm onSubmit={submit} aria-busy={busy}>
       {error && <p role="alert" className="field-error">{error}</p>}
       <Input label="Email" name="email" type="email" autoComplete="username" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} readOnly={busy} required />
       <Input label="Password" name="password" type={show ? 'text' : 'password'} autoComplete={register ? 'new-password' : 'current-password'} value={password} onChange={(event) => setPassword(event.target.value)} readOnly={busy} hint={register ? '12–128 characters.' : undefined} required />

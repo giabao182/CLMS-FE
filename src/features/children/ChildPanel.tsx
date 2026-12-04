@@ -95,7 +95,7 @@ export function ChildPanel({ id, page }: { id: string; page: ChildPage }) {
     {!resource.unavailable && <Button onClick={() => void resource.refresh(true)}>Try again</Button>}</Card>
   const view = locationView(data, Math.max(now, resource.fetchedAt, data.monitoringWriteAt ?? 0), Boolean(resource.readError))
   const path = (route: string) => `${route}?child=${encodeURIComponent(id)}`
-  const activeActionError = formError || resource.actionError
+  const activeActionError = formError || (page === 'geofences' ? '' : resource.actionError)
 
   return <section className={styles.workspace} aria-label="Selected child" aria-busy={resource.busy}>
     {resource.readError && <Card><p role="alert">{resource.readError}</p><Button variant="secondary" disabled={resource.busy} onClick={() => void resource.refresh(true)}>Refresh</Button></Card>}
@@ -146,7 +146,7 @@ export function ChildPanel({ id, page }: { id: string; page: ChildPage }) {
     {page === 'devices' && <Card>
       <h2>Child details</h2>
       <form noValidate onSubmit={rename} className="integration-form">
-        <Input label="New display name" name="displayName" value={name} placeholder={data.profile.displayName} maxLength={100} onChange={(event) => setName(event.target.value)} disabled={resource.busy} required />
+        <Input label="New display name" name="displayName" value={name} placeholder={data.profile.displayName} maxLength={100} onChange={(event) => { setName(event.target.value); if (formError) setFormError(''); resource.clearActionError() }} disabled={resource.busy} required />
         <Button type="submit" disabled={resource.busy}>Save name</Button>
       </form>
     </Card>}
@@ -155,12 +155,14 @@ export function ChildPanel({ id, page }: { id: string; page: ChildPage }) {
       {data.pairing ? <dl aria-label="Pairing details" className={styles.pairingDetails}><dt>Device ID</dt><dd>{data.pairing.deviceId}</dd><dt>Thing ID</dt><dd>{data.pairing.thingId}</dd><dt>Paired at</dt><dd>{formatTimestamp(data.pairing.pairedAt)}</dd></dl>
         : <><p>No device paired. Ask the demo team for a single-use code for this child.</p>
           <form noValidate onSubmit={pair} className="integration-form">
-            <Input label="Pairing code" name="pairingCode" value={code} maxLength={32} autoComplete="off" onChange={(event) => setCode(event.target.value)} disabled={resource.busy} required />
-            <label><input type="checkbox" checked={confirmPair} disabled={resource.busy} onChange={(event) => setConfirmPair(event.target.checked)} /> I confirm this code is for the physical device carried by {data.profile.displayName}.</label>
+            <Input label="Pairing code" name="pairingCode" value={code} maxLength={32} autoComplete="off" onChange={(event) => { setCode(event.target.value); if (formError) setFormError(''); resource.clearActionError() }} disabled={resource.busy} required />
+            <label><input type="checkbox" checked={confirmPair} disabled={resource.busy} onChange={(event) => { setConfirmPair(event.target.checked); if (formError) setFormError(''); resource.clearActionError() }} /> I confirm this code is for the physical device carried by {data.profile.displayName}.</label>
             <Button type="submit" disabled={resource.busy}>{resource.busy ? 'Pairing…' : 'Pair device'}</Button>
           </form></>}
     </Card>}
     {page === 'geofences' && <GeofenceEditor key={JSON.stringify(data.snapshot.geofence)} geofence={data.snapshot.geofence} location={data.location} fresh={view.fresh} busy={resource.busy}
+      serverError={resource.actionError}
+      onEdit={() => resource.clearActionError()}
       onInvalid={() => {
         resource.clearActionError()
         setFormError('')

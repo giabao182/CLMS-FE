@@ -1,4 +1,4 @@
-import { api, ApiError, errorText } from './api/client.ts'
+import { api, ApiError, errorText, samePosition } from './api/client.ts'
 import type { ChildData, MonitoringSnapshot } from './api/types.ts'
 
 export type ChildMutationOutcome = 'synced' | 'saved_unverified' | 'failed'
@@ -68,9 +68,22 @@ export function createChildController(id: string, deps: ChildControllerDeps = {}
       if (!stopped && !controller.signal.aborted && readRequest === controller) {
         readRequest = null
         reading = false
+        const fetchedAt = clock()
+        const candidateDeadline =
+          result.locationStatus === 'FRESH' && result.freshForMs != null
+            ? fetchedAt + result.freshForMs
+            : undefined
+        const previous = snapshot.data
+        const freshUntil =
+          candidateDeadline !== undefined &&
+          previous &&
+          samePosition(previous.location, result.location) &&
+          previous.freshUntil !== undefined
+            ? Math.min(previous.freshUntil, candidateDeadline)
+            : candidateDeadline
         patch({
-          data: result,
-          fetchedAt: clock(),
+          data: candidateDeadline !== undefined ? { ...result, freshUntil } : result,
+          fetchedAt,
           readError: '',
           unavailable: false,
           loading: false,

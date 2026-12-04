@@ -4,7 +4,7 @@ import { locationView } from '../src/shared/locationView.ts'
 import { api, request, ApiError, childPath } from '../src/shared/api/client.ts'
 import { createSessionController } from '../src/shared/sessionController.ts'
 import { applyMonitoringSnapshot, createChildController } from '../src/shared/childController.ts'
-import { mapProjection } from '../src/shared/mapGeometry.ts'
+import { circlePoints, mapProjection } from '../src/shared/mapGeometry.ts'
 
 const polygon = (coordinates) => ({ type: 'POLYGON', points: coordinates.map(([lon, lat]) => ({ lon, lat })) })
 
@@ -40,6 +40,58 @@ test('shows the result and alert returned by a monitoring write before refreshin
   assert.equal(locationView(data, now, false).alert?.id, 'episode')
   assert.equal(locationView(data, now, true).result, 'UNKNOWN')
   assert.equal(locationView(data, now + 2000, false).result, 'UNKNOWN')
+  assert.equal(locationView(data, now - 1, false).result, 'UNKNOWN')
+})
+
+test('ages fresh server GPS locally when a subsequent refresh stalls and never extends expiry on repeated reads', async () => {
+  const originalFetch = globalThis.fetch
+  const serverNow = Date.parse('2026-12-04T00:00:10.000Z')
+  const updatedAt = new Date(serverNow - 4000).toISOString()
+  const circle = { type: 'CIRCLE', center: { lat: 10.77, lon: 106.66 }, radiusMeters: 100 }
+  let clientClock = 1000
+  let serverHeaderSeconds = serverNow
+  try {
+    globalThis.fetch = async (url) => {
+      if (url === '/api/children/c1') return Response.json({ id: 'c1', displayName: 'Child 1' })
+      if (url === '/api/children/c1/pairing') return Response.json({ pairing: null })
+      if (url === '/api/children/c1/location') {
+        return new Response(
+          JSON.stringify({ childId: 'c1', location: { lat: 10.77, lon: 106.66, updatedAt }, locationStatus: 'FRESH' }),
+          { status: 200, headers: { 'Content-Type': 'application/json', Date: new Date(serverHeaderSeconds).toUTCString() } },
+        )
+      }
+      if (url === '/api/children/c1/geofence') {
+        return Response.json({ childId: 'c1', geofence: circle, monitoringEnabled: true, result: 'INSIDE', activeAlert: null })
+      }
+      throw new Error(`Unexpected URL ${url}`)
+    }
+    const controller = createChildController('c1', { now: () => clientClock })
+    controller.start()
+    assert.equal(await controller.refresh(), true)
+    const firstDeadline = controller.getSnapshot().data?.freshUntil
+    assert.equal(firstDeadline, 2001)
+    assert.equal(locationView(controller.getSnapshot().data, 2000, false).fresh, true)
+    assert.equal(locationView(controller.getSnapshot().data, 2000, false).result, 'INSIDE')
+    // When next poll stalls past freshUntil, view degrades to Last known + UNKNOWN without waiting for HTTP timeout
+    assert.equal(locationView(controller.getSnapshot().data, 2001, false).fresh, false)
+    assert.equal(locationView(controller.getSnapshot().data, 2001, false).result, 'UNKNOWN')
+
+    // Re-reading the exact same GPS fix with coarse HTTP Date header cannot extend freshUntil
+    clientClock = 1500
+    serverHeaderSeconds = serverNow
+    assert.equal(await controller.refresh(), true)
+    assert.equal(controller.getSnapshot().data?.freshUntil, firstDeadline)
+    controller.stop()
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('projects an antimeridian-crossing circle as a continuous ring even in world view', () => {
+  const ring = circlePoints({ type: 'CIRCLE', center: { lat: 0, lon: 179.999 }, radiusMeters: 300 })
+  const projected = mapProjection([]).projectPath(ring)
+  const xs = projected.map((point) => point.x)
+  assert.ok(Math.max(...xs) - Math.min(...xs) < 10)
 })
 
 test('an expired server position stays last known even when the browser clock is behind', () => {
