@@ -90,7 +90,7 @@ function ChildProfileEditor({ childId }: { childId: string }) {
   return <>
     <div className={styles.heading}>
       <PageHeader code="S04" title={load.phase === 'ready' ? load.profile.displayName : 'Child profile'}
-        description="Manage this profile, pair a device, and view reported GPS."
+        description="Manage this profile, pair a device, view reported GPS, and control geofence monitoring."
         action={<ButtonLink to="/dashboard" variant="secondary">Back to overview</ButtonLink>} />
     </div>
     {load.phase === 'loading' && <p role="status">Loading child profile…</p>}

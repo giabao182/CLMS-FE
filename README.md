@@ -19,6 +19,8 @@ Open the printed Vite URL using `localhost`, normally `http://localhost:5173`. V
 
 Follow the [Demo 1 parent API handoff](https://github.com/DuyTuong101/clms-child-location-monitoring-system/blob/main/docs/api/demo-1-parent-api.md#prepare-and-pair-the-phone) to prepare the device and issue its single-use pairing code. Open the intended child profile, confirm the physical device, and redeem the code. The map uses the latest accepted Cloud timestamp. It keeps the point and timestamp under **Last known location** when GPS expires. If a refresh stalls, the browser ages the point using the response's server time and elapsed browser time.
 
+On the same profile, save a circle or a four-point geofence by picking points on the map or typing coordinates, then turn monitoring on or off. The website checks only field formats and ranges. The backend decides whether a four-point shape is valid. The page shows the server's monitoring result and shows **Unknown** when a refresh fails or the current position expires.
+
 ```powershell
 npm run lint
 npm run build
@@ -26,9 +28,10 @@ node --test tests/demo-1.test.mjs
 $env:CLMS_TEST_BACKEND_DIR = (Resolve-Path '..\backend').Path
 node tests/smoke-scrum-13.mjs
 node tests/smoke-scrum-14.mjs
+node tests/smoke-scrum-15.mjs
 ```
 
-`build` typechecks the app and writes `dist/`. The browser smoke tests require a compiled backend and Chrome. Set `CLMS_TEST_CHROME` if Chrome is installed elsewhere. Each suite starts isolated loopback processes and uses a temporary SQLite database. The SCRUM-14 suite sends controlled reports through the existing Arduino webhook. A deployed build needs same-origin API forwarding and an SPA fallback for UI routes.
+`build` typechecks the app and writes `dist/`. The browser smoke tests require a compiled backend and Chrome. Set `CLMS_TEST_CHROME` if Chrome is installed elsewhere. Each suite starts isolated loopback processes and uses a temporary SQLite database. The SCRUM-14 and SCRUM-15 suites send controlled reports through the existing Arduino webhook. A deployed build needs same-origin API forwarding and an SPA fallback for UI routes.
 
 ## Demo 1 routes
 

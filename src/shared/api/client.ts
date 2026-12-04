@@ -1,4 +1,4 @@
-import type { Account, ChildLocationReport, ChildProfile, Pairing } from './types'
+import type { Account, ChildLocationReport, ChildProfile, Geofence, GeofenceSnapshot, Pairing } from './types'
 
 export class ApiError extends Error {
   readonly status: number
@@ -63,6 +63,12 @@ async function requestChild(id: string, method: 'GET' | 'PATCH', body?: { displa
   return profile
 }
 
+async function requestGeofence(id: string, path: string, method: 'GET' | 'PUT', body?: unknown, signal?: AbortSignal) {
+  const snapshot = await request<GeofenceSnapshot>(`${childPath(id)}/geofence${path}`, method, body, signal)
+  if (snapshot.childId !== id) throw new Error('Mismatched child response')
+  return snapshot
+}
+
 export const api = {
   register: (email: string, password: string, signal?: AbortSignal) =>
     request<Account>('/auth/register', 'POST', { email, password }, signal, false),
@@ -104,4 +110,8 @@ export const api = {
     const age = Number.isFinite(serverTime) ? Math.max(0, serverTime - updatedAt) : 0
     return { report, freshForMs: Math.max(1, maxFreshGpsAge + 1 - age) }
   },
+  geofence: (id: string, signal?: AbortSignal) => requestGeofence(id, '', 'GET', undefined, signal),
+  saveGeofence: (id: string, geofence: Geofence, signal?: AbortSignal) => requestGeofence(id, '', 'PUT', geofence, signal),
+  setMonitoring: (id: string, enabled: boolean, signal?: AbortSignal) =>
+    requestGeofence(id, '/monitoring', 'PUT', { enabled }, signal),
 }

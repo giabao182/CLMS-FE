@@ -34,3 +34,29 @@
 .mapLabel { fill: var(--text); }
 .currentMarker { fill: var(--primary); stroke: var(--surface); }
 .lastKnownMarker { fill: var(--muted); stroke: var(--surface); }
+
+.savedArea { fill: color-mix(in srgb, var(--primary) 18%, transparent); stroke: var(--primary); }
+.draftArea { fill: none; stroke: var(--primary-hover); }
+.draftPoint circle { fill: var(--primary-hover); stroke: var(--surface); }
+.draftPoint text { fill: var(--text); }
+.mapCursor { visibility: hidden; stroke: var(--text); }
+
+.mapPicker {
+  display: block;
+  width: 100%;
+  max-width: 48rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: crosshair;
+}
+
+.mapPicker:disabled { cursor: default; }
+.mapPicker:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.mapPicker:focus-visible .mapCursor { visibility: visible; }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
