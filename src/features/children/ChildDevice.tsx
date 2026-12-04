@@ -3,7 +3,7 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Input } from '../../components/ui/Input'
 import { api, ApiError, errorText } from '../../shared/api/client'
-import type { ChildProfile, Pairing } from '../../shared/api/types'
+import type { ActiveAlert, ChildProfile, Pairing } from '../../shared/api/types'
 import { ChildMonitoring } from './ChildMonitoring'
 import { formatTimestamp } from './formatTimestamp'
 import styles from './ChildProfilePage.module.css'
@@ -13,7 +13,11 @@ interface PairingError {
   field?: 'code' | 'confirmation'
 }
 
-export function ChildDevice({ profile, onUnavailable }: { profile: ChildProfile; onUnavailable: () => void }) {
+export function ChildDevice({ profile, onUnavailable, onAlertChange }: {
+  profile: ChildProfile
+  onUnavailable: () => void
+  onAlertChange: (alert: ActiveAlert | null) => void
+}) {
   const { id, displayName } = profile
   const [pairing, setPairing] = useState<Pairing | null>()
   const [readError, setReadError] = useState('')
@@ -151,6 +155,6 @@ export function ChildDevice({ profile, onUnavailable }: { profile: ChildProfile;
       </>}
       {notice && <p role="status">{notice}</p>}
     </Card>
-    <ChildMonitoring childId={id} paired={Boolean(pairing)} onUnavailable={onUnavailable} />
+    <ChildMonitoring childId={id} paired={Boolean(pairing)} onUnavailable={onUnavailable} onAlertChange={onAlertChange} />
   </>
 }

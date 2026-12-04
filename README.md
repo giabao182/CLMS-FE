@@ -21,6 +21,8 @@ Follow the [Demo 1 parent API handoff](https://github.com/DuyTuong101/clms-child
 
 On the same profile, save a circle or a four-point geofence by picking points on the map or typing coordinates, then turn monitoring on or off. The website checks only field formats and ranges. The backend decides whether a four-point shape is valid. The page shows the server's monitoring result and shows **Unknown** when a refresh fails or the current position expires.
 
+While the page shows **Outside zone**, a banner at the top of the profile names the child and gives the position and Cloud update time that opened the out-of-area alert. The banner stays the same for one outside episode, clears when the child is back inside, and is hidden whenever the result shows **Unknown**.
+
 ```powershell
 npm run lint
 npm run build
@@ -29,9 +31,10 @@ $env:CLMS_TEST_BACKEND_DIR = (Resolve-Path '..\backend').Path
 node tests/smoke-scrum-13.mjs
 node tests/smoke-scrum-14.mjs
 node tests/smoke-scrum-15.mjs
+node tests/smoke-scrum-16.mjs
 ```
 
-`build` typechecks the app and writes `dist/`. The browser smoke tests require a compiled backend and Chrome. Set `CLMS_TEST_CHROME` if Chrome is installed elsewhere. Each suite starts isolated loopback processes and uses a temporary SQLite database. The SCRUM-14 and SCRUM-15 suites send controlled reports through the existing Arduino webhook. A deployed build needs same-origin API forwarding and an SPA fallback for UI routes.
+`build` typechecks the app and writes `dist/`. The browser smoke tests require a compiled backend and Chrome. Set `CLMS_TEST_CHROME` if Chrome is installed elsewhere. Each suite starts isolated loopback processes and uses a temporary SQLite database. The SCRUM-14, SCRUM-15, and SCRUM-16 suites send controlled reports through the existing Arduino webhook. A deployed build needs same-origin API forwarding and an SPA fallback for UI routes.
 
 ## Demo 1 routes
 

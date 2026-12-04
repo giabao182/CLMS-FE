@@ -5,8 +5,9 @@ import { Button, ButtonLink } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Input } from '../../components/ui/Input'
 import { api, ApiError, errorText } from '../../shared/api/client'
-import type { ChildProfile } from '../../shared/api/types'
+import type { ActiveAlert, ChildProfile } from '../../shared/api/types'
 import { useSession } from '../../shared/sessionContext'
+import { OutOfAreaBanner } from '../alerts/OutOfAreaBanner'
 import { ChildDevice } from './ChildDevice'
 import styles from './ChildProfilePage.module.css'
 
@@ -26,6 +27,9 @@ function ChildProfileEditor({ childId }: { childId: string }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
+  const [alert, setAlert] = useState<ActiveAlert | null>(null)
+  const showAlert = useCallback((next: ActiveAlert | null) =>
+    setAlert((current) => current?.id === next?.id ? current : next), [])
   const pendingSave = useRef<AbortController | null>(null)
   const { syncChild } = useSession()
   const markUnavailable = useCallback(() => {
@@ -93,6 +97,7 @@ function ChildProfileEditor({ childId }: { childId: string }) {
         description="Manage this profile, pair a device, view reported GPS, and control geofence monitoring."
         action={<ButtonLink to="/dashboard" variant="secondary">Back to overview</ButtonLink>} />
     </div>
+    {load.phase === 'ready' && alert && <OutOfAreaBanner key={alert.id} childName={load.profile.displayName} alert={alert} />}
     {load.phase === 'loading' && <p role="status">Loading child profile…</p>}
     {load.phase === 'error' && <Card>
       <p role="alert">{errorText(load.error)}</p>
@@ -110,7 +115,7 @@ function ChildProfileEditor({ childId }: { childId: string }) {
           {notice && <p role="status">{notice}</p>}
         </form>
       </Card>
-      <ChildDevice profile={load.profile} onUnavailable={markUnavailable} />
+      <ChildDevice profile={load.profile} onUnavailable={markUnavailable} onAlertChange={showAlert} />
     </div>}
   </>
 }

@@ -2,12 +2,13 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { api, ApiError } from '../../shared/api/client'
-import type { Coordinates, Geofence, GeofenceSnapshot } from '../../shared/api/types'
+import type { ActiveAlert, Coordinates, Geofence, GeofenceSnapshot } from '../../shared/api/types'
 import { fitPoints, frameViewport, geofenceBoundary, worldViewport, type CoordinateViewport } from '../../shared/coordinateProjection'
 import { GeofenceEditor } from '../geofences/GeofenceEditor'
 import { draftFromGeofence, draftOverlay, parseDraft, pickDraftPoint, type GeofenceDraft } from '../geofences/geofenceDraft'
 import { monitoringFailureText, saveFailureText } from '../geofences/geofenceMessages'
 import { MonitoringControl } from '../geofences/MonitoringControl'
+import { monitoringView } from '../geofences/monitoringView'
 import { useGeofenceFeed } from '../geofences/useGeofenceFeed'
 import { CoordinateMap } from './CoordinateMap'
 import { formatTimestamp } from './formatTimestamp'
@@ -23,10 +24,11 @@ interface EditorState {
 const editorFor = (geofence: Geofence | null): EditorState =>
   ({ savedKey: JSON.stringify(geofence), draft: draftFromGeofence(geofence), dirty: false })
 
-export function ChildMonitoring({ childId, paired, onUnavailable }: {
+export function ChildMonitoring({ childId, paired, onUnavailable, onAlertChange }: {
   childId: string
   paired: boolean
   onUnavailable: () => void
+  onAlertChange: (alert: ActiveAlert | null) => void
 }) {
   const heading = useId()
   const [viewport, setViewport] = useState<CoordinateViewport | null>(null)
@@ -54,6 +56,11 @@ export function ChildMonitoring({ childId, paired, onUnavailable }: {
     pendingWrite.current?.abort()
     pendingWrite.current = null
   }, [])
+
+  const { location, fresh } = locationFeed
+  const { result: displayedResult, alert } = monitoringView({ snapshot, refreshFailed: geofenceFeed.failed, fresh })
+  useEffect(() => onAlertChange(alert), [alert, onAlertChange])
+  useEffect(() => () => onAlertChange(null), [onAlertChange])
 
   const writeSnapshot = async (write: (signal: AbortSignal) => Promise<GeofenceSnapshot>, onFailure: (failure: unknown) => void) => {
     if (pendingWrite.current) return null
@@ -113,10 +120,6 @@ export function ChildMonitoring({ childId, paired, onUnavailable }: {
 
   const overlay = editor.dirty ? draftOverlay(editor.draft) : null
   const savedArea = saved ? geofenceBoundary(saved) : null
-  const { location, fresh } = locationFeed
-  const displayedResult = snapshot?.monitoringEnabled
-    ? geofenceFeed.failed || (snapshot.result !== 'UNKNOWN' && !fresh) ? 'UNKNOWN' : snapshot.result
-    : null
 
   return <>
     <Card>

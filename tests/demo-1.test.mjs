@@ -131,6 +131,23 @@ test('the parent API discards a geofence snapshot for a different child and expl
   assert.equal(saveFailureText(new ApiError(409)), 'The server could not complete the request. Please try again.')
 })
 
+test('the parent API keeps an out-of-area alert for the requested child and discards one for another child', async () => {
+  const originalFetch = globalThis.fetch
+  const circle = { type: 'CIRCLE', center: { lat: 10.77, lon: 106.66 }, radiusMeters: 100 }
+  const alert = { id: 'alert-1', childId: childA.id, location: { lat: 10.8, lon: 106.7, updatedAt: '2026-01-01T00:00:00.125Z' } }
+  const outside = { childId: childA.id, geofence: circle, monitoringEnabled: true, result: 'OUTSIDE', activeAlert: alert }
+  let response = outside
+  globalThis.fetch = async () => Response.json(response)
+  try {
+    assert.deepEqual(await api.geofence(childA.id), outside)
+    response = { ...outside, activeAlert: { ...alert, childId: childB.id } }
+    await assert.rejects(api.geofence(childA.id), /Mismatched child response/)
+    await assert.rejects(api.saveGeofence(childA.id, circle), /Mismatched child response/)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
 test('a protected 401 from a geofence write expires the session', async () => {
   const originalFetch = globalThis.fetch
   const originalWindow = globalThis.window

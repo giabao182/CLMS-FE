@@ -65,7 +65,9 @@ async function requestChild(id: string, method: 'GET' | 'PATCH', body?: { displa
 
 async function requestGeofence(id: string, path: string, method: 'GET' | 'PUT', body?: unknown, signal?: AbortSignal) {
   const snapshot = await request<GeofenceSnapshot>(`${childPath(id)}/geofence${path}`, method, body, signal)
-  if (snapshot.childId !== id) throw new Error('Mismatched child response')
+  if (snapshot.childId !== id || (snapshot.activeAlert && snapshot.activeAlert.childId !== id)) {
+    throw new Error('Mismatched child response')
+  }
   return snapshot
 }
 
