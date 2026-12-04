@@ -3,6 +3,10 @@ import { test } from 'node:test'
 import { api, ApiError, errorText } from '../src/shared/api/client.ts'
 import { createSessionController } from '../src/shared/sessionController.ts'
 import { childProfilePath, pageTitle } from '../src/app/navigation.ts'
+import {
+  coordinateProjection, fitPoints, frameViewport, geofenceBoundary, mapHeight, mapWidth, worldViewport,
+} from '../src/features/children/coordinateProjection.ts'
+import { draftFromGeofence, parseDraft, pickDraftPoint } from '../src/features/geofences/geofenceDraft.ts'
 
 const childA = { id: 'a', displayName: 'Demo Child A' }
 const childB = { id: 'b', displayName: 'Demo Child B' }
@@ -139,6 +143,70 @@ test('a protected 401 from a geofence write expires the session', async () => {
     globalThis.fetch = originalFetch
     globalThis.window = originalWindow
   }
+})
+
+const continuous = (path) => path.slice(1).every((point, index) => Math.abs(point.x - path[index].x) < mapWidth)
+const onMap = (path) => path.every(({ x, y }) => x >= 0 && x <= mapWidth && y >= 0 && y <= mapHeight)
+
+test('a saved circle across the antimeridian is traced as one framed ring', () => {
+  const circle = { type: 'CIRCLE', center: { lat: 10, lon: 179.9995 }, radiusMeters: 100 }
+  const ring = geofenceBoundary(circle)
+  assert.equal(ring.length, 72)
+  assert(ring.some(({ lon }) => lon < 0) && ring.every(({ lon }) => lon >= -180 && lon <= 180))
+  const path = coordinateProjection(frameViewport(ring)).projectPath(ring)
+  assert(continuous(path) && onMap(path))
+})
+
+test('a four-point geofence across the antimeridian keeps its submitted order on the map', () => {
+  const polygon = { type: 'POLYGON', points: [
+    { lat: 10, lon: 179.999 }, { lat: 10, lon: -179.999 }, { lat: 10.001, lon: -179.999 }, { lat: 10.001, lon: 179.999 },
+  ] }
+  const projection = coordinateProjection(frameViewport(geofenceBoundary(polygon)))
+  const path = projection.projectPath(polygon.points)
+  assert(continuous(path) && onMap(path))
+  assert(path[1].x > path[0].x && path[2].y < path[1].y)
+  const including = coordinateProjection(fitPoints(frameViewport(polygon.points), [{ lat: 10.0005, lon: -179.9 }]))
+  assert(onMap(including.projectPath(polygon.points)))
+})
+
+test('a map point converts back to the coordinates it was drawn from', () => {
+  const projection = coordinateProjection(frameViewport([{ lat: 10.77, lon: 106.66 }, { lat: 10.78, lon: 106.67 }]))
+  const point = projection.unproject(projection.project({ lat: 10.775, lon: 106.665 }))
+  assert(Math.abs(point.lat - 10.775) < 1e-9 && Math.abs(point.lon - 106.665) < 1e-9)
+  const world = coordinateProjection(worldViewport)
+  assert.deepEqual(world.unproject({ x: mapWidth / 2, y: mapHeight / 2 }), { lat: 0, lon: 0 })
+  assert(onMap([world.project({ lat: 89, lon: 179 }), world.project({ lat: -89, lon: -179 })]))
+})
+
+test('a circle draft needs a center in range and a positive radius in meters', () => {
+  const blank = draftFromGeofence(null)
+  assert.equal(blank.type, 'CIRCLE')
+  assert.match(parseDraft(blank).error, /radius greater than 0 meters/)
+  const picked = pickDraftPoint(blank, { lat: 10.123456789, lon: 106.987654321 })
+  assert.deepEqual(picked.center, { lat: '10.123457', lon: '106.987654' })
+  for (const radius of ['0', '-5', 'abc', 'Infinity', ' ']) {
+    assert(parseDraft({ ...picked, radius }).error, `radius ${radius} is rejected`)
+  }
+  assert(parseDraft({ ...picked, radius: '50', center: { lat: '90.1', lon: '0' } }).error)
+  assert(parseDraft({ ...picked, radius: '50', center: { lat: '0', lon: '-180.5' } }).error)
+  assert.deepEqual(parseDraft({ ...picked, radius: ' 125.5 ' }).geofence, {
+    type: 'CIRCLE', center: { lat: 10.123457, lon: 106.987654 }, radiusMeters: 125.5,
+  })
+})
+
+test('a four-point draft fills the selected point from the map and leaves geometry rules to the server', () => {
+  let draft = { ...draftFromGeofence(null), type: 'POLYGON' }
+  const corners = [{ lat: 1, lon: 1 }, { lat: 2, lon: 2 }, { lat: 1, lon: 2 }, { lat: 2, lon: 1 }]
+  for (const corner of corners.slice(0, 3)) draft = pickDraftPoint(draft, corner)
+  assert.equal(draft.vertex, 3)
+  assert.match(parseDraft(draft).error, /all four points/)
+  draft = pickDraftPoint(draft, corners[3])
+  assert.equal(draft.vertex, 0)
+  assert.deepEqual(parseDraft(draft).geofence, { type: 'POLYGON', points: corners })
+  const saved = { type: 'POLYGON', points: corners }
+  const reloaded = draftFromGeofence(saved)
+  assert.deepEqual(parseDraft(reloaded).geofence, saved)
+  assert.equal(parseDraft({ ...reloaded, type: 'CIRCLE' }).geofence, undefined)
 })
 
 test('signing in as a new parent clears the previous profiles when the new session cannot be verified', async () => {

@@ -4,7 +4,7 @@ import { Card } from '../../components/ui/Card'
 import { Input } from '../../components/ui/Input'
 import { api, ApiError, errorText } from '../../shared/api/client'
 import type { ChildProfile, Pairing } from '../../shared/api/types'
-import { ChildLocation } from './ChildLocation'
+import { ChildMonitoring } from './ChildMonitoring'
 import { formatTimestamp } from './formatTimestamp'
 import styles from './ChildProfilePage.module.css'
 
@@ -151,6 +151,6 @@ export function ChildDevice({ profile, onUnavailable }: { profile: ChildProfile;
       </>}
       {notice && <p role="status">{notice}</p>}
     </Card>
-    <ChildLocation childId={id} enabled={Boolean(pairing)} onUnavailable={onUnavailable} />
+    <ChildMonitoring childId={id} paired={Boolean(pairing)} onUnavailable={onUnavailable} />
   </>
 }
