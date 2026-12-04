@@ -1,4 +1,4 @@
-import type { Coordinates, Geofence } from '../../shared/api/types'
+import type { Coordinates, Geofence } from './api/types'
 
 export const mapWidth = 640
 export const mapHeight = 360
@@ -73,9 +73,6 @@ export function fitPoints(viewport: CoordinateViewport | null, points: Coordinat
   if (requiredScale <= degreesPerPixel) return viewport
   return { center, degreesPerPixel: degreesPerPixel * 2 ** Math.ceil(Math.log2(requiredScale / degreesPerPixel)) }
 }
-
-export const fitPosition = (viewport: CoordinateViewport | null, position: Coordinates) =>
-  fitPoints(viewport, [position]) as CoordinateViewport
 
 export function coordinateProjection(viewport: CoordinateViewport | null) {
   const center = viewport?.center ?? { lat: 0, lon: 0 }

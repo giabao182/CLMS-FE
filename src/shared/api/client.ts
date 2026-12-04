@@ -17,7 +17,6 @@ export function errorText(error: unknown): string {
       401: 'Your session has ended. Please sign in again.',
       403: 'The server refused this write. Open the website on localhost.',
       404: 'This child profile is unavailable for your account.',
-      409: 'Save a geofence before turning monitoring on.',
     }
     return messages[error.status] ?? 'The server could not complete the request. Please try again.'
   }

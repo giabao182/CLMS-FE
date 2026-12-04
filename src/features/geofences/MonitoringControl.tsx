@@ -2,12 +2,13 @@ import { useId } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { StatusBadge } from '../../components/ui/StatusBadge'
-import type { GeofenceResult } from '../../shared/api/types'
-import styles from '../children/ChildProfilePage.module.css'
+import type { LocationStatus } from '../../shared/domain/types'
+import { monitoringNeedsGeofence } from './geofenceMessages'
+import styles from './Geofence.module.css'
 
 export function MonitoringControl({ enabled, result, hasGeofence, busy, failed, error, onToggle }: {
   enabled: boolean
-  result: GeofenceResult | null
+  result: LocationStatus | null
   hasGeofence: boolean
   busy: boolean
   failed: boolean
@@ -30,10 +31,10 @@ export function MonitoringControl({ enabled, result, hasGeofence, busy, failed, 
       <div className={styles.actions}>
         <Button variant={enabled ? 'secondary' : 'primary'} disabled={busy || blocked} onClick={onToggle}
           aria-describedby={blocked ? hint : undefined}>
-          {busy ? 'Updating…' : enabled ? 'Turn monitoring off' : 'Turn monitoring on'}
+          {enabled ? 'Turn monitoring off' : 'Turn monitoring on'}
         </Button>
       </div>
-      {blocked && <p id={hint} className="muted">Save a geofence before turning monitoring on.</p>}
+      {blocked && <p id={hint} className="muted">{monitoringNeedsGeofence}</p>}
       {error && <p role="alert" className="field-error">{error}</p>}
     </section>
   </Card>

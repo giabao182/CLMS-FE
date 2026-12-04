@@ -1,10 +1,17 @@
 import type { Coordinates, Geofence } from '../../shared/api/types'
+import { circleBoundary } from '../../shared/coordinateProjection.ts'
 
 export type GeofenceShape = Geofence['type']
 
 export interface CoordinateFields {
   lat: string
   lon: string
+}
+
+export interface DraftOverlay {
+  area: Coordinates[]
+  closed: boolean
+  markers: Array<{ point: Coordinates; label: string }>
 }
 
 export interface GeofenceDraft {
@@ -39,8 +46,13 @@ export function draftFromGeofence(geofence: Geofence | null): GeofenceDraft {
   }
 }
 
-export function draftPoints(draft: GeofenceDraft): Array<Coordinates | null> {
-  return draft.type === 'CIRCLE' ? [parsePoint(draft.center)] : draft.points.map(parsePoint)
+export function draftOverlay(draft: GeofenceDraft): DraftOverlay | null {
+  const points = draft.type === 'CIRCLE' ? [parsePoint(draft.center)] : draft.points.map(parsePoint)
+  const markers = points.flatMap((point, index) => point ? [{ point, label: draft.type === 'CIRCLE' ? 'C' : String(index + 1) }] : [])
+  if (markers.length === 0) return null
+  const parsed = parseDraft(draft).geofence
+  if (parsed?.type === 'CIRCLE') return { area: circleBoundary(parsed.center, parsed.radiusMeters), closed: true, markers }
+  return { area: draft.type === 'POLYGON' ? markers.map(({ point }) => point) : [], closed: Boolean(parsed), markers }
 }
 
 export function parseDraft(draft: GeofenceDraft): { geofence: Geofence; error?: undefined } | { geofence?: undefined; error: string } {

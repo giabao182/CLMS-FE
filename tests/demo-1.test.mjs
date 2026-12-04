@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { api, ApiError, errorText } from '../src/shared/api/client.ts'
+import { api, ApiError } from '../src/shared/api/client.ts'
 import { createSessionController } from '../src/shared/sessionController.ts'
 import { childProfilePath, pageTitle } from '../src/app/navigation.ts'
 import {
   coordinateProjection, fitPoints, frameViewport, geofenceBoundary, mapHeight, mapWidth, worldViewport,
-} from '../src/features/children/coordinateProjection.ts'
-import { draftFromGeofence, parseDraft, pickDraftPoint } from '../src/features/geofences/geofenceDraft.ts'
+} from '../src/shared/coordinateProjection.ts'
+import { draftFromGeofence, draftOverlay, parseDraft, pickDraftPoint } from '../src/features/geofences/geofenceDraft.ts'
+import { monitoringFailureText, rejectedGeofence, saveFailureText } from '../src/features/geofences/geofenceMessages.ts'
 
 const childA = { id: 'a', displayName: 'Demo Child A' }
 const childB = { id: 'b', displayName: 'Demo Child B' }
@@ -125,7 +126,9 @@ test('the parent API discards a geofence snapshot for a different child and expl
   } finally {
     globalThis.fetch = originalFetch
   }
-  assert.equal(errorText(new ApiError(409)), 'Save a geofence before turning monitoring on.')
+  assert.equal(monitoringFailureText(new ApiError(409)), 'Save a geofence before turning monitoring on.')
+  assert.equal(saveFailureText(new ApiError(400)), rejectedGeofence)
+  assert.equal(saveFailureText(new ApiError(409)), 'The server could not complete the request. Please try again.')
 })
 
 test('a protected 401 from a geofence write expires the session', async () => {
@@ -200,9 +203,14 @@ test('a four-point draft fills the selected point from the map and leaves geomet
   for (const corner of corners.slice(0, 3)) draft = pickDraftPoint(draft, corner)
   assert.equal(draft.vertex, 3)
   assert.match(parseDraft(draft).error, /all four points/)
+  assert.deepEqual(draftOverlay(draft), {
+    area: corners.slice(0, 3), closed: false,
+    markers: corners.slice(0, 3).map((point, index) => ({ point, label: String(index + 1) })),
+  })
   draft = pickDraftPoint(draft, corners[3])
   assert.equal(draft.vertex, 0)
   assert.deepEqual(parseDraft(draft).geofence, { type: 'POLYGON', points: corners })
+  assert.equal(draftOverlay(draft).closed, true)
   const saved = { type: 'POLYGON', points: corners }
   const reloaded = draftFromGeofence(saved)
   assert.deepEqual(parseDraft(reloaded).geofence, saved)

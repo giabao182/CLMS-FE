@@ -47,8 +47,8 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   const waitStatus = (expected) => wait(`document.querySelector('[aria-label="Monitoring status"]')?.innerText.trim().replace(/\\s+/g, " ") === ${JSON.stringify(expected)}`,
     `monitoring status ${expected}`)
   const pickerRect = async () => {
-    await evaluate('document.querySelector(\'button[aria-label="Choose a geofence point on the map"]\').scrollIntoView({ block: "center" })')
-    return evaluate('(() => { const r = document.querySelector(\'button[aria-label="Choose a geofence point on the map"]\').getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height } })()')
+    await evaluate('document.querySelector(\'button:has(> svg[aria-label^="Coordinate map"])\').scrollIntoView({ block: "center" })')
+    return evaluate('(() => { const r = document.querySelector(\'button:has(> svg[aria-label^="Coordinate map"])\').getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height } })()')
   }
   const clickMap = async (fractionX, fractionY) => {
     const rect = await pickerRect()
@@ -102,10 +102,12 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
       return fetchFromBrowser(path, options)
     }
   })()`)
-  await evaluate('document.querySelector(\'button[aria-label="Choose a geofence point on the map"]\').focus()')
+  await evaluate('document.querySelector(\'button:has(> svg[aria-label^="Coordinate map"])\').focus()')
   await press('ArrowRight', 'ArrowRight', 39)
   await press('ArrowRight', 'ArrowRight', 39)
   await press('ArrowUp', 'ArrowUp', 38)
+  await waitText('Map cursor at 10.77')
+  assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), 'Coordinate map, showing the saved geofence')
   await press('Enter', 'Enter', 13, '\r')
   await wait(`Number(document.querySelector('[name=centerLon]').value) > 106.66`, 'keyboard pick moves the center east')
   assert(Number(await value('centerLat')) > 10.77, 'The keyboard pick moves the center north')
@@ -235,19 +237,42 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   await waitText('Monitoring status could not be refreshed.')
   await waitStatus('Monitoring on Unknown')
   assert.equal((await readSnapshot()).result, 'OUTSIDE', 'The page reports Unknown while the server still has a fresh result')
+  await reportGps(10.80, 106.70)
   await evaluate('window.restoreFetch()')
   await waitStatus('Monitoring on Outside zone')
+  const outsideSnapshot = await readSnapshot()
+  assert.equal(outsideSnapshot.result, 'OUTSIDE')
+  await evaluate(`(() => {
+    const fetchFromBrowser = window.fetch
+    window.fetch = (path, options) => path === ${JSON.stringify(geofencePath)} && options?.method === 'GET'
+      ? Promise.resolve(Response.json(${JSON.stringify(outsideSnapshot)})) : fetchFromBrowser(path, options)
+    window.restoreFetch = () => { window.fetch = fetchFromBrowser }
+  })()`)
   await waitStatus('Monitoring on Unknown')
+  assert.equal(await evaluate('document.body.innerText.includes("Monitoring status could not be refreshed.")'), false,
+    'The expired position, not a failed refresh, turns a replayed OUTSIDE snapshot into Unknown')
+  await evaluate('window.restoreFetch()')
   assert.equal((await readSnapshot()).result, 'UNKNOWN', 'Without new reports the GPS expires on the server as well')
 
   await reportGps(10.7701, 106.6601)
   await waitStatus('Monitoring on Inside zone')
   await fill('centerLat', '10.9')
   await fill('centerLon', '106.9')
+  await evaluate(`(() => {
+    const fetchFromBrowser = window.fetch
+    const stalled = []
+    window.fetch = (path, options) => path === ${JSON.stringify(geofencePath)} && options?.method === 'GET'
+      ? new Promise((_, reject) => stalled.push(reject)) : fetchFromBrowser(path, options)
+    window.restoreFetch = () => {
+      window.fetch = fetchFromBrowser
+      stalled.forEach((reject) => reject(new TypeError('Geofence read released')))
+    }
+  })()`)
   await reportGps(10.7702, 106.6602)
   await click('Save geofence')
   await waitText('Geofence saved.')
   await waitStatus('Monitoring on Outside zone')
+  await evaluate('window.restoreFetch()')
   assert.equal((await readSnapshot()).geofence.center.lat, 10.9)
 
   expireSessions()

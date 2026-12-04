@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, ApiError } from '../../shared/api/client'
+import { useCallback, useRef, useState } from 'react'
+import { api } from '../../shared/api/client'
 import type { GeofenceSnapshot } from '../../shared/api/types'
-import { refreshInterval } from '../children/useLocationFeed'
+import { useRefreshLoop } from '../../shared/useRefreshLoop'
 
 interface GeofenceFeed {
   snapshot: GeofenceSnapshot | null
@@ -14,47 +14,23 @@ export function useGeofenceFeed({ childId, onUnavailable, onSnapshot }: {
   onSnapshot: (snapshot: GeofenceSnapshot) => void
 }) {
   const [feed, setFeed] = useState<GeofenceFeed>({ snapshot: null, failed: false })
-  const version = useRef(0)
+  const writeCount = useRef(0)
 
-  useEffect(() => {
-    const controller = new AbortController()
-    let reading = false
+  const read = useCallback(async (signal: AbortSignal) => {
+    const writesBeforeRead = writeCount.current
+    const snapshot = await api.geofence(childId, signal)
+    if (signal.aborted || writesBeforeRead !== writeCount.current) return
+    onSnapshot(snapshot)
+    setFeed({ snapshot, failed: false })
+  }, [childId, onSnapshot])
+  const onFailure = useCallback(() => setFeed((previous) => ({ ...previous, failed: true })), [])
+  useRefreshLoop({ enabled: true, read, onUnavailable, onFailure })
 
-    const refresh = async () => {
-      if (reading || controller.signal.aborted) return
-      reading = true
-      const started = version.current
-      try {
-        const snapshot = await api.geofence(childId, controller.signal)
-        if (controller.signal.aborted || started !== version.current) return
-        onSnapshot(snapshot)
-        setFeed({ snapshot, failed: false })
-      } catch (failure) {
-        if (controller.signal.aborted) return
-        if (failure instanceof ApiError && (failure.status === 401 || failure.status === 404)) {
-          controller.abort()
-          if (failure.status === 404) onUnavailable()
-          return
-        }
-        if (started === version.current) setFeed((previous) => ({ ...previous, failed: true }))
-      } finally {
-        reading = false
-      }
-    }
-
-    const timer = window.setInterval(() => void refresh(), refreshInterval)
-    void refresh()
-    return () => {
-      window.clearInterval(timer)
-      controller.abort()
-    }
-  }, [childId, onSnapshot, onUnavailable])
-
-  const apply = useCallback((snapshot: GeofenceSnapshot) => {
-    version.current++
+  const applyWrite = useCallback((snapshot: GeofenceSnapshot) => {
+    writeCount.current++
     onSnapshot(snapshot)
     setFeed({ snapshot, failed: false })
   }, [onSnapshot])
 
-  return { ...feed, apply }
+  return { ...feed, applyWrite }
 }

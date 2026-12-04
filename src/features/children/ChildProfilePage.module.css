@@ -60,20 +60,3 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-
-.statusRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-block: 0.75rem;
-}
-
-.coordinateFields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
-@media (max-width: 540px) {
-  .coordinateFields { grid-template-columns: 1fr; }
-}

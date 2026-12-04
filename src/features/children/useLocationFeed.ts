@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react'
-import { api, ApiError } from '../../shared/api/client'
+import { useCallback, useEffect, useState } from 'react'
+import { api } from '../../shared/api/client'
 import type { ChildLocationReport, Coordinates } from '../../shared/api/types'
-
-export const refreshInterval = 2000
+import { useRefreshLoop } from '../../shared/useRefreshLoop'
 
 interface LocationView {
   report: ChildLocationReport | null
@@ -19,47 +18,22 @@ export function useLocationFeed({ childId, enabled, onUnavailable, onPosition }:
   const [view, setView] = useState<LocationView>({ report: null, failed: false, deadline: null })
   const [expiredTimestamp, setExpiredTimestamp] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (!enabled) return
-    const controller = new AbortController()
-    let reading = false
-
-    const refresh = async () => {
-      if (reading || controller.signal.aborted) return
-      reading = true
-      try {
-        const { report, freshForMs } = await api.location(childId, controller.signal)
-        if (controller.signal.aborted) return
-        const deadline = freshForMs === null ? null : performance.now() + freshForMs
-        if (report.location) onPosition(report.location)
-        setView((previous) => {
-          const samePosition = previous.report?.location?.updatedAt === report.location?.updatedAt
-          return {
-            report, failed: false,
-            deadline: samePosition && deadline !== null && previous.deadline !== null
-              ? Math.min(deadline, previous.deadline) : deadline,
-          }
-        })
-      } catch (failure) {
-        if (controller.signal.aborted) return
-        if (failure instanceof ApiError && (failure.status === 401 || failure.status === 404)) {
-          controller.abort()
-          if (failure.status === 404) onUnavailable()
-          return
-        }
-        setView((previous) => ({ ...previous, failed: true }))
-      } finally {
-        reading = false
+  const read = useCallback(async (signal: AbortSignal) => {
+    const { report, freshForMs } = await api.location(childId, signal)
+    if (signal.aborted) return
+    const deadline = freshForMs === null ? null : performance.now() + freshForMs
+    if (report.location) onPosition(report.location)
+    setView((previous) => {
+      const samePosition = previous.report?.location?.updatedAt === report.location?.updatedAt
+      return {
+        report, failed: false,
+        deadline: samePosition && deadline !== null && previous.deadline !== null
+          ? Math.min(deadline, previous.deadline) : deadline,
       }
-    }
-
-    const timer = window.setInterval(() => void refresh(), refreshInterval)
-    void refresh()
-    return () => {
-      window.clearInterval(timer)
-      controller.abort()
-    }
-  }, [childId, enabled, onPosition, onUnavailable])
+    })
+  }, [childId, onPosition])
+  const onFailure = useCallback(() => setView((previous) => ({ ...previous, failed: true })), [])
+  useRefreshLoop({ enabled, read, onUnavailable, onFailure })
 
   const report = enabled ? view.report : null
   const freshTimestamp = report?.locationStatus === 'FRESH' ? report.location.updatedAt : null

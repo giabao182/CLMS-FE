@@ -1,40 +1,27 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
-import { api, ApiError, errorText } from '../../shared/api/client'
+import { api, ApiError } from '../../shared/api/client'
 import type { Coordinates, Geofence, GeofenceSnapshot } from '../../shared/api/types'
+import { fitPoints, frameViewport, geofenceBoundary, worldViewport, type CoordinateViewport } from '../../shared/coordinateProjection'
 import { GeofenceEditor } from '../geofences/GeofenceEditor'
-import { draftFromGeofence, draftPoints, parseDraft, pickDraftPoint, type GeofenceDraft } from '../geofences/geofenceDraft'
+import { draftFromGeofence, draftOverlay, parseDraft, pickDraftPoint, type GeofenceDraft } from '../geofences/geofenceDraft'
+import { monitoringFailureText, saveFailureText } from '../geofences/geofenceMessages'
 import { MonitoringControl } from '../geofences/MonitoringControl'
 import { useGeofenceFeed } from '../geofences/useGeofenceFeed'
-import { CoordinateMap, type DraftOverlay } from './CoordinateMap'
-import {
-  circleBoundary, fitPoints, frameViewport, geofenceBoundary, worldViewport, type CoordinateViewport,
-} from './coordinateProjection'
+import { CoordinateMap } from './CoordinateMap'
 import { formatTimestamp } from './formatTimestamp'
 import { useLocationFeed } from './useLocationFeed'
 import styles from './ChildProfilePage.module.css'
 
-export const rejectedGeofence = 'The server rejected this geofence. Use a radius greater than 0 meters, or four distinct points '
-  + 'that enclose an area without crossing or touching edges. Points at a pole and edges spanning 180° of longitude are not allowed.'
-
 interface EditorState {
-  key: string
+  savedKey: string
   draft: GeofenceDraft
   dirty: boolean
 }
 
 const editorFor = (geofence: Geofence | null): EditorState =>
-  ({ key: JSON.stringify(geofence), draft: draftFromGeofence(geofence), dirty: false })
-
-function draftOverlay(draft: GeofenceDraft): DraftOverlay | null {
-  const points = draftPoints(draft)
-  const markers = points.flatMap((point, index) => point ? [{ point, label: draft.type === 'CIRCLE' ? 'C' : String(index + 1) }] : [])
-  if (markers.length === 0) return null
-  const parsed = parseDraft(draft).geofence
-  if (parsed?.type === 'CIRCLE') return { area: circleBoundary(parsed.center, parsed.radiusMeters), closed: true, markers }
-  return { area: draft.type === 'POLYGON' ? markers.map(({ point }) => point) : [], closed: Boolean(parsed), markers }
-}
+  ({ savedKey: JSON.stringify(geofence), draft: draftFromGeofence(geofence), dirty: false })
 
 export function ChildMonitoring({ childId, paired, onUnavailable }: {
   childId: string
@@ -43,11 +30,11 @@ export function ChildMonitoring({ childId, paired, onUnavailable }: {
 }) {
   const heading = useId()
   const [viewport, setViewport] = useState<CoordinateViewport | null>(null)
-  const include = useCallback((points: Coordinates[]) => setViewport((current) => fitPoints(current, points) ?? current), [])
-  const onPosition = useCallback((position: Coordinates) => include([position]), [include])
+  const keepInView = useCallback((points: Coordinates[]) => setViewport((current) => fitPoints(current, points) ?? current), [])
+  const onPosition = useCallback((position: Coordinates) => keepInView([position]), [keepInView])
   const onSnapshot = useCallback((snapshot: GeofenceSnapshot) => {
-    if (snapshot.geofence) include(geofenceBoundary(snapshot.geofence))
-  }, [include])
+    if (snapshot.geofence) keepInView(geofenceBoundary(snapshot.geofence))
+  }, [keepInView])
   const locationFeed = useLocationFeed({ childId, enabled: paired, onUnavailable, onPosition })
   const geofenceFeed = useGeofenceFeed({ childId, onUnavailable, onSnapshot })
   const { snapshot } = geofenceFeed
@@ -56,36 +43,45 @@ export function ChildMonitoring({ childId, paired, onUnavailable }: {
   const [editor, setEditor] = useState<EditorState>(() => editorFor(null))
   const [editorError, setEditorError] = useState('')
   const [notice, setNotice] = useState('')
-  const [saving, setSaving] = useState(false)
   const [monitoringError, setMonitoringError] = useState('')
-  const [toggling, setToggling] = useState(false)
-  const pending = useRef<AbortController | null>(null)
+  const [writing, setWriting] = useState(false)
+  const pendingWrite = useRef<AbortController | null>(null)
 
   const savedKey = JSON.stringify(saved)
-  if (!editor.dirty && editor.key !== savedKey) setEditor(editorFor(saved))
+  if (!editor.dirty && editor.savedKey !== savedKey) setEditor(editorFor(saved))
 
   useEffect(() => () => {
-    pending.current?.abort()
-    pending.current = null
+    pendingWrite.current?.abort()
+    pendingWrite.current = null
   }, [])
 
-  const run = async (operation: (signal: AbortSignal) => Promise<GeofenceSnapshot>, onFailure: (failure: unknown) => void) => {
-    if (pending.current) return null
+  const writeSnapshot = async (write: (signal: AbortSignal) => Promise<GeofenceSnapshot>, onFailure: (failure: unknown) => void) => {
+    if (pendingWrite.current) return null
     const controller = new AbortController()
-    pending.current = controller
+    pendingWrite.current = controller
+    setWriting(true)
     try {
-      const result = await operation(controller.signal)
+      const written = await write(controller.signal)
       if (controller.signal.aborted) return null
-      geofenceFeed.apply(result)
-      return result
+      geofenceFeed.applyWrite(written)
+      return written
     } catch (failure) {
       if (controller.signal.aborted) return null
       if (failure instanceof ApiError && failure.status === 404) onUnavailable()
       else onFailure(failure)
       return null
     } finally {
-      if (pending.current === controller) pending.current = null
+      if (pendingWrite.current === controller) {
+        pendingWrite.current = null
+        setWriting(false)
+      }
     }
+  }
+
+  const resetEditor = (geofence: Geofence | null) => {
+    setEditor(editorFor(geofence))
+    setEditorError('')
+    setNotice('')
   }
 
   const edit = (draft: GeofenceDraft) => {
@@ -96,35 +92,29 @@ export function ChildMonitoring({ childId, paired, onUnavailable }: {
 
   const save = async () => {
     const parsed = parseDraft(editor.draft)
-    setNotice('')
     if (!parsed.geofence) {
+      setNotice('')
       setEditorError(parsed.error)
       return
     }
-    setEditorError('')
-    setSaving(true)
-    const result = await run((signal) => api.saveGeofence(childId, parsed.geofence, signal), (failure) => {
-      setEditorError(failure instanceof ApiError && failure.status === 400 ? rejectedGeofence : errorText(failure))
-    })
-    setSaving(false)
-    if (!result) return
-    setEditor(editorFor(result.geofence))
+    const written = await writeSnapshot((signal) => api.saveGeofence(childId, parsed.geofence, signal),
+      (failure) => setEditorError(saveFailureText(failure)))
+    if (!written) return
+    resetEditor(written.geofence)
     setNotice('Geofence saved.')
   }
 
   const toggleMonitoring = async () => {
     if (!snapshot) return
     setMonitoringError('')
-    setToggling(true)
-    await run((signal) => api.setMonitoring(childId, !snapshot.monitoringEnabled, signal),
-      (failure) => setMonitoringError(errorText(failure)))
-    setToggling(false)
+    await writeSnapshot((signal) => api.setMonitoring(childId, !snapshot.monitoringEnabled, signal),
+      (failure) => setMonitoringError(monitoringFailureText(failure)))
   }
 
   const overlay = editor.dirty ? draftOverlay(editor.draft) : null
   const savedArea = saved ? geofenceBoundary(saved) : null
   const { location, fresh } = locationFeed
-  const result = snapshot?.monitoringEnabled
+  const displayedResult = snapshot?.monitoringEnabled
     ? geofenceFeed.failed || (snapshot.result !== 'UNKNOWN' && !fresh) ? 'UNKNOWN' : snapshot.result
     : null
 
@@ -133,7 +123,7 @@ export function ChildMonitoring({ childId, paired, onUnavailable }: {
       <section aria-labelledby={heading}>
         <h2 id={heading}>Location map</h2>
         <CoordinateMap location={location} viewport={viewport} fresh={fresh} savedArea={savedArea} draft={overlay}
-          disabled={!snapshot || saving} onPick={(point) => edit(pickDraftPoint(editor.draft, point))} />
+          disabled={!snapshot || writing} onPick={(point) => edit(pickDraftPoint(editor.draft, point))} />
         <div className={styles.actions}>
           <Button variant="secondary" disabled={!overlay}
             onClick={() => overlay && setViewport(frameViewport(overlay.area.length ? overlay.area : overlay.markers.map(({ point }) => point)))}>
@@ -141,7 +131,7 @@ export function ChildMonitoring({ childId, paired, onUnavailable }: {
           </Button>
           <Button variant="secondary" disabled={!savedArea && !location}
             onClick={() => setViewport(frameViewport([...(savedArea ?? []), ...(location ? [location] : [])]))}>
-            Fit saved area
+            Fit location and geofence
           </Button>
           <Button variant="secondary" onClick={() => setViewport(worldViewport)}>Show world view</Button>
         </div>
@@ -161,14 +151,10 @@ export function ChildMonitoring({ childId, paired, onUnavailable }: {
       {geofenceFeed.failed ? <p role="alert">The geofence could not be loaded. Retrying…</p> : <p role="status">Loading geofence…</p>}
     </Card>}
     {snapshot && <>
-      <MonitoringControl enabled={snapshot.monitoringEnabled} result={result} hasGeofence={Boolean(saved)}
-        busy={toggling} failed={geofenceFeed.failed} error={monitoringError} onToggle={() => void toggleMonitoring()} />
-      <GeofenceEditor saved={saved} draft={editor.draft} dirty={editor.dirty} busy={saving} error={editorError} notice={notice}
-        onChange={edit} onSave={() => void save()} onDiscard={() => {
-          setEditor(editorFor(saved))
-          setEditorError('')
-          setNotice('')
-        }} />
+      <MonitoringControl enabled={snapshot.monitoringEnabled} result={displayedResult} hasGeofence={Boolean(saved)}
+        busy={writing} failed={geofenceFeed.failed} error={monitoringError} onToggle={() => void toggleMonitoring()} />
+      <GeofenceEditor saved={saved} draft={editor.draft} dirty={editor.dirty} busy={writing} error={editorError} notice={notice}
+        onChange={edit} onSave={() => void save()} onDiscard={() => resetEditor(saved)} />
     </>}
   </>
 }

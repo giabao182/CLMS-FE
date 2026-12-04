@@ -1,3 +1,5 @@
+import type { LocationStatus } from '../domain/types'
+
 export interface Account {
   id: string
   email: string
@@ -27,8 +29,6 @@ export type Geofence =
   | { type: 'CIRCLE'; center: Coordinates; radiusMeters: number }
   | { type: 'POLYGON'; points: [Coordinates, Coordinates, Coordinates, Coordinates] }
 
-export type GeofenceResult = 'INSIDE' | 'OUTSIDE' | 'UNKNOWN'
-
 export interface ActiveAlert {
   id: string
   childId: string
@@ -39,7 +39,7 @@ export interface GeofenceSnapshot {
   childId: string
   geofence: Geofence | null
   monitoringEnabled: boolean
-  result: GeofenceResult | null
+  result: LocationStatus | null
   activeAlert: ActiveAlert | null
 }
 

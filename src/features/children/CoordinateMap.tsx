@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import type { Coordinates } from '../../shared/api/types'
-import { coordinateProjection, mapHeight, mapWidth, type CoordinateViewport, type MapPoint } from './coordinateProjection'
+import { coordinateProjection, mapHeight, mapWidth, type CoordinateViewport, type MapPoint } from '../../shared/coordinateProjection'
+import type { DraftOverlay } from '../geofences/geofenceDraft'
 import styles from './ChildProfilePage.module.css'
 
 const columns = [80, 160, 240, 320, 400, 480, 560]
@@ -12,12 +13,6 @@ const directions = new Map([
   ['ArrowUp', { x: 0, y: -cursorStep }],
   ['ArrowDown', { x: 0, y: cursorStep }],
 ])
-
-export interface DraftOverlay {
-  area: Coordinates[]
-  closed: boolean
-  markers: Array<{ point: Coordinates; label: string }>
-}
 
 function formatAxis(value: number, precision: number, positive: string, negative: string) {
   const absolute = Math.abs(value).toFixed(precision)
@@ -39,6 +34,7 @@ export function CoordinateMap({ location, viewport, fresh, savedArea = null, dra
   const instructions = useId()
   const svg = useRef<SVGSVGElement>(null)
   const [cursor, setCursor] = useState<MapPoint>({ x: mapWidth / 2, y: mapHeight / 2 })
+  const [cursorText, setCursorText] = useState('')
   const projection = coordinateProjection(viewport)
   const marker = location ? projection.project(location) : null
   const markerLabel = fresh ? 'Current location' : 'Last known location'
@@ -51,7 +47,10 @@ export function CoordinateMap({ location, viewport, fresh, savedArea = null, dra
     const movement = directions.get(event.key)
     if (!movement) return
     event.preventDefault()
-    setCursor(({ x, y }) => clampToMap({ x: x + movement.x, y: y + movement.y }))
+    const next = clampToMap({ x: cursor.x + movement.x, y: cursor.y + movement.y })
+    const { lat, lon } = projection.unproject(next)
+    setCursor(next)
+    setCursorText(`Map cursor at ${lat.toFixed(6)}, ${lon.toFixed(6)}`)
   }
   const choosePoint = (event: MouseEvent<HTMLButtonElement>) => {
     if (!onPick) return
@@ -66,8 +65,10 @@ export function CoordinateMap({ location, viewport, fresh, savedArea = null, dra
     onPick(projection.unproject(point))
   }
 
+  const mapLabel = marker ? `Coordinate map, ${markerLabel.toLowerCase()}` : 'Coordinate map'
+  const contents = [saved.length > 0 && 'saved geofence', draft && 'draft geofence'].filter(Boolean).join(' and ')
   const map = <svg ref={svg} className={styles.coordinateMap} viewBox={`0 0 ${mapWidth} ${mapHeight}`} role="img"
-    aria-label={marker ? `Coordinate map, ${markerLabel.toLowerCase()}` : 'Coordinate map'}>
+    aria-label={mapLabel}>
     <rect className={styles.mapBackground} width={mapWidth} height={mapHeight} rx="12" />
     <g className={styles.mapGrid} strokeWidth="1">
       {columns.map((x) => <line key={x} x1={x} y1="20" x2={x} y2="334" />)}
@@ -106,10 +107,11 @@ export function CoordinateMap({ location, viewport, fresh, savedArea = null, dra
 
   if (!onPick) return map
   return <>
-    <button type="button" className={styles.mapPicker} aria-label="Choose a geofence point on the map"
+    <button type="button" className={styles.mapPicker} aria-label={`${mapLabel}${contents ? `, showing the ${contents}` : ''}`}
       aria-describedby={instructions} disabled={disabled} onKeyDown={moveCursor} onClick={choosePoint}>{map}</button>
     <p id={instructions} className="muted">
       Click the map, or focus it and use the arrow keys and Enter, to set the selected geofence point.
     </p>
+    <p className="muted" aria-live="polite">{cursorText}</p>
   </>
 }

@@ -4,13 +4,28 @@ import { Card } from '../../components/ui/Card'
 import { Input } from '../../components/ui/Input'
 import type { Geofence } from '../../shared/api/types'
 import type { CoordinateFields, GeofenceDraft, GeofenceShape } from './geofenceDraft'
-import styles from '../children/ChildProfilePage.module.css'
+import styles from './Geofence.module.css'
 
 function describe(geofence: Geofence) {
   if (geofence.type === 'CIRCLE') {
     return `Circle centered at ${geofence.center.lat}, ${geofence.center.lon} with a ${geofence.radiusMeters} m radius.`
   }
   return `Four-point geofence: ${geofence.points.map(({ lat, lon }) => `${lat}, ${lon}`).join(' → ')}.`
+}
+
+function CoordinateInputs({ label, name, fields, disabled, onChange }: {
+  label: string
+  name: string
+  fields: CoordinateFields
+  disabled: boolean
+  onChange: (fields: CoordinateFields) => void
+}) {
+  return <div className={styles.coordinateFields}>
+    <Input label={`${label} latitude`} name={`${name}Lat`} inputMode="decimal" value={fields.lat} disabled={disabled}
+      onChange={(event) => onChange({ ...fields, lat: event.target.value })} />
+    <Input label={`${label} longitude`} name={`${name}Lon`} inputMode="decimal" value={fields.lon} disabled={disabled}
+      onChange={(event) => onChange({ ...fields, lon: event.target.value })} />
+  </div>
 }
 
 export function GeofenceEditor({ saved, draft, dirty, busy, error, notice, onChange, onSave, onDiscard }: {
@@ -27,7 +42,6 @@ export function GeofenceEditor({ saved, draft, dirty, busy, error, notice, onCha
   const heading = useId()
   const shapeId = useId()
   const vertexId = useId()
-  const updateFields = (fields: CoordinateFields, key: keyof CoordinateFields, value: string) => ({ ...fields, [key]: value })
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     onSave()
@@ -48,12 +62,8 @@ export function GeofenceEditor({ saved, draft, dirty, busy, error, notice, onCha
           </select>
         </div>
         {draft.type === 'CIRCLE' ? <>
-          <div className={styles.coordinateFields}>
-            <Input label="Center latitude" name="centerLat" inputMode="decimal" value={draft.center.lat} disabled={busy}
-              onChange={(event) => onChange({ ...draft, center: updateFields(draft.center, 'lat', event.target.value) })} />
-            <Input label="Center longitude" name="centerLon" inputMode="decimal" value={draft.center.lon} disabled={busy}
-              onChange={(event) => onChange({ ...draft, center: updateFields(draft.center, 'lon', event.target.value) })} />
-          </div>
+          <CoordinateInputs label="Center" name="center" fields={draft.center} disabled={busy}
+            onChange={(center) => onChange({ ...draft, center })} />
           <Input label="Radius (meters)" name="radiusMeters" inputMode="decimal" value={draft.radius} disabled={busy}
             onChange={(event) => onChange({ ...draft, radius: event.target.value })} />
         </> : <>
@@ -64,18 +74,13 @@ export function GeofenceEditor({ saved, draft, dirty, busy, error, notice, onCha
               {draft.points.map((_, index) => <option key={index} value={index}>Point {index + 1}</option>)}
             </select>
           </div>
-          {draft.points.map((point, index) => <div className={styles.coordinateFields} key={index}>
-            <Input label={`Point ${index + 1} latitude`} name={`point${index + 1}Lat`} inputMode="decimal" value={point.lat}
-              disabled={busy} onChange={(event) => onChange({ ...draft, points: draft.points.map((fields, i) =>
-                i === index ? updateFields(fields, 'lat', event.target.value) : fields) })} />
-            <Input label={`Point ${index + 1} longitude`} name={`point${index + 1}Lon`} inputMode="decimal" value={point.lon}
-              disabled={busy} onChange={(event) => onChange({ ...draft, points: draft.points.map((fields, i) =>
-                i === index ? updateFields(fields, 'lon', event.target.value) : fields) })} />
-          </div>)}
+          {draft.points.map((point, index) => <CoordinateInputs key={index} label={`Point ${index + 1}`}
+            name={`point${index + 1}`} fields={point} disabled={busy}
+            onChange={(fields) => onChange({ ...draft, points: draft.points.map((old, i) => i === index ? fields : old) })} />)}
         </>}
         {error && <p role="alert" className="field-error">{error}</p>}
         <div className={styles.actions}>
-          <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save geofence'}</Button>
+          <Button type="submit" disabled={busy}>Save geofence</Button>
           <Button variant="secondary" disabled={busy || !dirty} onClick={onDiscard}>Discard changes</Button>
         </div>
         {notice && <p role="status">{notice}</p>}
