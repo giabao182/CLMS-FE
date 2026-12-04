@@ -23,6 +23,26 @@ export interface GpsPosition extends Coordinates {
   updatedAt: string
 }
 
+export type Geofence =
+  | { type: 'CIRCLE'; center: Coordinates; radiusMeters: number }
+  | { type: 'POLYGON'; points: [Coordinates, Coordinates, Coordinates, Coordinates] }
+
+export type GeofenceResult = 'INSIDE' | 'OUTSIDE' | 'UNKNOWN'
+
+export interface ActiveAlert {
+  id: string
+  childId: string
+  location: GpsPosition
+}
+
+export interface GeofenceSnapshot {
+  childId: string
+  geofence: Geofence | null
+  monitoringEnabled: boolean
+  result: GeofenceResult | null
+  activeAlert: ActiveAlert | null
+}
+
 export type ChildLocationReport = { childId: string } & (
   | { location: null; locationStatus: 'UNAVAILABLE' }
   | { location: GpsPosition; locationStatus: 'FRESH' | 'LAST_KNOWN' }

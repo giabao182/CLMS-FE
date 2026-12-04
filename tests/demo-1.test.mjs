@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { api, ApiError } from '../src/shared/api/client.ts'
+import { api, ApiError, errorText } from '../src/shared/api/client.ts'
 import { createSessionController } from '../src/shared/sessionController.ts'
 import { childProfilePath, pageTitle } from '../src/app/navigation.ts'
 
@@ -85,6 +85,59 @@ test('the parent API discards a location response for a different child', async 
     await assert.rejects(api.location(childA.id), /Mismatched child response/)
   } finally {
     globalThis.fetch = originalFetch
+  }
+})
+
+test('geofence requests use the encoded child path and send only the documented fields', async () => {
+  const originalFetch = globalThis.fetch
+  const id = 'child/a?'
+  const circle = { type: 'CIRCLE', center: { lat: 10.77, lon: 106.66 }, radiusMeters: 100 }
+  const snapshot = { childId: id, geofence: circle, monitoringEnabled: true, result: 'UNKNOWN', activeAlert: null }
+  const requests = []
+  globalThis.fetch = async (path, options) => {
+    requests.push({ path, ...options })
+    return Response.json(snapshot)
+  }
+  try {
+    assert.deepEqual(await api.geofence(id), snapshot)
+    assert.deepEqual(await api.saveGeofence(id, circle), snapshot)
+    assert.deepEqual(await api.setMonitoring(id, true), snapshot)
+    assert.deepEqual(requests.map(({ path, method, credentials, cache, body }) => ({ path, method, credentials, cache, body })), [
+      { path: '/children/child%2Fa%3F/geofence', method: 'GET', credentials: 'same-origin', cache: 'no-store', body: undefined },
+      { path: '/children/child%2Fa%3F/geofence', method: 'PUT', credentials: 'same-origin', cache: 'no-store', body: JSON.stringify(circle) },
+      { path: '/children/child%2Fa%3F/geofence/monitoring', method: 'PUT', credentials: 'same-origin', cache: 'no-store', body: '{"enabled":true}' },
+    ])
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('the parent API discards a geofence snapshot for a different child and explains a monitoring conflict', async () => {
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async () => Response.json({ childId: 'other-child', geofence: null, monitoringEnabled: false, result: null, activeAlert: null })
+  try {
+    await assert.rejects(api.geofence(childA.id), /Mismatched child response/)
+    await assert.rejects(api.setMonitoring(childA.id, false), /Mismatched child response/)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+  assert.equal(errorText(new ApiError(409)), 'Save a geofence before turning monitoring on.')
+})
+
+test('a protected 401 from a geofence write expires the session', async () => {
+  const originalFetch = globalThis.fetch
+  const originalWindow = globalThis.window
+  const browser = new EventTarget()
+  let expired = 0
+  browser.addEventListener('clms-session-expired', () => { expired++ })
+  globalThis.window = browser
+  globalThis.fetch = async () => Response.json({ statusCode: 401 }, { status: 401 })
+  try {
+    await assert.rejects(api.saveGeofence(childA.id, { type: 'CIRCLE', center: { lat: 0, lon: 0 }, radiusMeters: 1 }), { status: 401 })
+    assert.equal(expired, 1)
+  } finally {
+    globalThis.fetch = originalFetch
+    globalThis.window = originalWindow
   }
 })
 
