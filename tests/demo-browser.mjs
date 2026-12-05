@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
@@ -102,7 +103,7 @@ export async function withDemoBrowser(run, backendEnv = {}, { watchdog = false }
     const debugPort = await freePort()
     const apiOrigin = `http://127.0.0.1:${apiPort}`
     const origin = `http://localhost:${webPort}`
-    const env = { ...process.env, ...backendEnv, PORT: String(apiPort), CLMS_DB_PATH: databasePath, CLMS_API_TARGET: apiOrigin }
+    const env = { ...process.env, CLMS_MFA_ENCRYPTION_KEY: randomBytes(32).toString('base64url'), ...backendEnv, PORT: String(apiPort), CLMS_DB_PATH: databasePath, CLMS_API_TARGET: apiOrigin }
     start(process.execPath, [join(backend, 'dist/main.js')], env)
     if (watchdog) start(process.execPath, [join(backend, 'dist/watchdog/main.js')], env)
     start(process.execPath, [join(root, 'node_modules/vite/bin/vite.js'), '--host', 'localhost', '--port', String(webPort), '--strictPort'], env)
