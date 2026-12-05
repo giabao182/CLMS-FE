@@ -1,5 +1,5 @@
 import type { Coordinates, Geofence } from '../../shared/api/types'
-import { circleBoundary } from '../../shared/coordinateProjection.ts'
+import { circleBoundary } from '../../shared/geofenceGeometry.ts'
 
 export type GeofenceShape = Geofence['type']
 

@@ -1,4 +1,7 @@
-import type { Coordinates, Geofence } from './api/types'
+import type { Coordinates } from './api/types'
+import { unwrap, wrapLongitude } from './geofenceGeometry.ts'
+
+export { circleBoundary, geofenceBoundary, wrapLongitude } from './geofenceGeometry.ts'
 
 export const mapWidth = 640
 export const mapHeight = 360
@@ -14,40 +17,13 @@ export interface MapPoint {
 }
 
 const radians = Math.PI / 180
-const earthRadiusMeters = 6371008.8
 const minimumScale = 0.00001
 const halfWidth = mapWidth / 2 - 60
 const halfHeight = mapHeight / 2 - 54
 
 export const worldViewport: CoordinateViewport = { center: { lat: 0, lon: 0 }, degreesPerPixel: 0.5625 }
 
-export const wrapLongitude = (degrees: number) => ((degrees + 180) % 360 + 360) % 360 - 180
 const longitudeFactor = (latitude: number) => Math.max(0.001, Math.cos(latitude * radians))
-
-function unwrap(points: Coordinates[]): Coordinates[] {
-  const result: Coordinates[] = []
-  points.forEach((point, index) => {
-    const previous = result.at(-1)
-    result.push(previous ? { lat: point.lat, lon: previous.lon + wrapLongitude(point.lon - points[index - 1].lon) } : point)
-  })
-  return result
-}
-
-export function circleBoundary(center: Coordinates, radiusMeters: number): Coordinates[] {
-  const latitude = center.lat * radians
-  const longitude = center.lon * radians
-  const distance = radiusMeters / earthRadiusMeters
-  return Array.from({ length: 72 }, (_, index) => {
-    const bearing = index * 2 * Math.PI / 72
-    const lat = Math.asin(Math.sin(latitude) * Math.cos(distance) + Math.cos(latitude) * Math.sin(distance) * Math.cos(bearing))
-    const lon = longitude + Math.atan2(Math.sin(bearing) * Math.sin(distance) * Math.cos(latitude),
-      Math.cos(distance) - Math.sin(latitude) * Math.sin(lat))
-    return { lat: lat / radians, lon: wrapLongitude(lon / radians) }
-  })
-}
-
-export const geofenceBoundary = (geofence: Geofence) =>
-  geofence.type === 'CIRCLE' ? circleBoundary(geofence.center, geofence.radiusMeters) : [...geofence.points]
 
 export function frameViewport(points: Coordinates[]): CoordinateViewport | null {
   if (points.length === 0) return null
