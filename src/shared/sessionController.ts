@@ -104,6 +104,14 @@ export function createSessionController(deps: SessionDeps = {}) {
     })
   }
 
+  const addChild = async (profile: ChildProfile) => {
+    if (snapshot.phase !== 'authenticated') return
+    if (!snapshot.children.some((item) => item.id === profile.id)) {
+      update({ phase: 'authenticated', children: [...snapshot.children, profile] })
+    }
+    await load(false).catch(() => undefined)
+  }
+
   const signOut = async () => {
     const signOutEpoch = epoch
     try {
@@ -136,6 +144,7 @@ export function createSessionController(deps: SessionDeps = {}) {
     refresh: () => load(false),
     establish: () => load(true),
     syncChild,
+    addChild,
     signOut,
   }
 }

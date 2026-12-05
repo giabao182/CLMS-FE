@@ -8,3 +8,5 @@
 .child > a { justify-self: start; }
 .profileName { overflow-wrap: anywhere; }
 .notice { margin-bottom: var(--space-4); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.empty > a { justify-self: start; }

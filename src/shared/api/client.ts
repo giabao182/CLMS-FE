@@ -90,6 +90,8 @@ export const api = {
     }
   },
   children: (signal?: AbortSignal) => request<ChildProfile[]>('/children', 'GET', undefined, signal),
+  createChild: (displayName: string, signal?: AbortSignal) =>
+    request<ChildProfile>('/children', 'POST', { displayName }, signal),
   child: (id: string, signal?: AbortSignal) => requestChild(id, 'GET', undefined, signal),
   renameChild: (id: string, displayName: string, signal?: AbortSignal) =>
     requestChild(id, 'PATCH', { displayName }, signal),

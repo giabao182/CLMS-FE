@@ -4,7 +4,7 @@ Frontend môn Công nghệ phần mềm nâng cao (CNPMNC), Assignment 3. Websit
 
 **Ngôn ngữ giao diện: tiếng Anh (English).** Áp dụng cho tất cả màn hình, điều hướng, label, lỗi và thông báo. Tài liệu trao đổi nội bộ có thể viết tiếng Việt. Hai thành viên FE và AI hỗ trợ phải giữ quy ước này khi phát triển feature mới. Agent làm theo [AGENTS.md](AGENTS.md): giao diện chỉ hiển thị thông tin dành cho phụ huynh và theo design system ở [design-system/clms/MASTER.md](design-system/clms/MASTER.md).
 
-The Demo 1 website connects sign-up, sign-in, sign-out, and the protected children overview to the parent API. From a child profile, a parent can edit the display name, pair a prepared Arduino device, and see GPS on a street map. Use fictitious accounts.
+The Demo 1 website connects sign-up, sign-in, sign-out, and the protected children overview to the parent API. A parent adds a child with **Add child** on the overview. From a child profile, a parent can edit the display name, pair a prepared Arduino device, and see GPS on a street map. Use fictitious accounts.
 
 ## Cài đặt và chạy
 
@@ -15,7 +15,7 @@ npm ci
 npm run dev
 ```
 
-Open the printed Vite URL using `localhost`, normally `http://localhost:5173`. Vite forwards `/auth` and `/children` to the loopback backend. Set `CLMS_API_TARGET` if the backend uses a different port. Register two fictitious parents and follow the parent repository's Demo 1 parent API handoff to seed their child profiles. The cookie session is verified when opening the overview or a child profile.
+Open the printed Vite URL using `localhost`, normally `http://localhost:5173`. Vite forwards `/auth` and `/children` to the loopback backend. Set `CLMS_API_TARGET` if the backend uses a different port. Register a fictitious parent and add a child on the overview, or register two and follow the parent repository's Demo 1 parent API handoff to seed their child profiles. The cookie session is verified when opening the overview or a child profile.
 
 Follow the [Demo 1 parent API handoff](https://github.com/DuyTuong101/clms-child-location-monitoring-system/blob/main/docs/api/demo-1-parent-api.md#prepare-and-pair-the-phone) to prepare the device and issue its single-use pairing code. Open the intended child profile, confirm the physical device, and redeem the code. The map uses the latest accepted Cloud timestamp. It keeps the point and timestamp under **Last known location** when GPS expires. If a refresh stalls, the browser ages the point using the response's server time and elapsed browser time.
 
@@ -38,6 +38,7 @@ node tests/smoke-scrum-17.mjs
 node tests/smoke-scrum-18.mjs
 node tests/smoke-scrum-19.mjs
 node tests/smoke-scrum-20.mjs
+node tests/smoke-scrum-21.mjs
 ```
 
 `build` typechecks the app and writes `dist/`. The browser smoke tests require a compiled backend and Chrome. Set `CLMS_TEST_CHROME` if Chrome is installed elsewhere. Each suite starts isolated loopback processes and uses a temporary SQLite database. The SCRUM-14 to SCRUM-18 suites send controlled reports through the existing Arduino webhook. Headless Chrome serves a blank tile for every OpenStreetMap request, so the suites never contact the tile servers. A deployed build needs same-origin API forwarding and an SPA fallback for UI routes.
@@ -49,6 +50,7 @@ node tests/smoke-scrum-20.mjs
 | Sign in | `/login` |
 | Sign up | `/register` |
 | Children overview | `/dashboard` |
+| Add child | `/dashboard/add-child` |
 | Child profile | `/dashboard/children/:childId` |
 
 ## Tổ chức và cách chia việc
@@ -63,7 +65,7 @@ src/
   features/
     auth/              # Sign in, Sign up
     dashboard/         # Children overview
-    children/          # Child profile, pairing, street map
+    children/          # Add child, child profile, pairing, street map
     geofences/         # Allowed area editor, monitoring
     alerts/            # Out-of-area banner
     not-found/         # Page not found

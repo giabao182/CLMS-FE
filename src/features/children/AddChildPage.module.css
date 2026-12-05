@@ -1,0 +1,2 @@
+.form { display: grid; gap: var(--space-4); max-width: var(--form-width); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
