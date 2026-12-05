@@ -8,10 +8,9 @@ interface GeofenceFeed {
   failed: boolean
 }
 
-export function useGeofenceFeed({ childId, onUnavailable, onSnapshot }: {
+export function useGeofenceFeed({ childId, onUnavailable }: {
   childId: string
   onUnavailable: () => void
-  onSnapshot: (snapshot: GeofenceSnapshot) => void
 }) {
   const [feed, setFeed] = useState<GeofenceFeed>({ snapshot: null, failed: false })
   const writeCount = useRef(0)
@@ -20,17 +19,15 @@ export function useGeofenceFeed({ childId, onUnavailable, onSnapshot }: {
     const writesBeforeRead = writeCount.current
     const snapshot = await api.geofence(childId, signal)
     if (signal.aborted || writesBeforeRead !== writeCount.current) return
-    onSnapshot(snapshot)
     setFeed({ snapshot, failed: false })
-  }, [childId, onSnapshot])
+  }, [childId])
   const onFailure = useCallback(() => setFeed((previous) => ({ ...previous, failed: true })), [])
   useRefreshLoop({ enabled: true, read, onUnavailable, onFailure })
 
   const applyWrite = useCallback((snapshot: GeofenceSnapshot) => {
     writeCount.current++
-    onSnapshot(snapshot)
     setFeed({ snapshot, failed: false })
-  }, [onSnapshot])
+  }, [])
 
   return { ...feed, applyWrite }
 }

@@ -1,19 +1,17 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { Button } from '../../components/ui/Button'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Card } from '../../components/ui/Card'
 import { api, ApiError } from '../../shared/api/client'
-import type { ActiveAlert, Coordinates, Geofence, GeofenceSnapshot } from '../../shared/api/types'
-import { fitPoints, frameViewport, geofenceBoundary, worldViewport, type CoordinateViewport } from '../../shared/coordinateProjection'
+import type { ActiveAlert, Geofence, GeofenceSnapshot } from '../../shared/api/types'
+import { geofenceBoundary } from '../../shared/geofenceGeometry'
 import { GeofenceEditor } from '../geofences/GeofenceEditor'
 import { draftFromGeofence, draftOverlay, parseDraft, pickDraftPoint, type GeofenceDraft } from '../geofences/geofenceDraft'
 import { monitoringFailureText, saveFailureText } from '../geofences/geofenceMessages'
 import { MonitoringControl } from '../geofences/MonitoringControl'
 import { monitoringView } from '../geofences/monitoringView'
 import { useGeofenceFeed } from '../geofences/useGeofenceFeed'
-import { CoordinateMap } from './CoordinateMap'
 import { formatTimestamp } from './formatTimestamp'
+import { StreetMap } from './StreetMap'
 import { useLocationFeed } from './useLocationFeed'
-import styles from './ChildProfilePage.module.css'
 
 interface EditorState {
   savedKey: string
@@ -31,14 +29,8 @@ export function ChildMonitoring({ childId, paired, onUnavailable, onAlertChange 
   onAlertChange: (alert: ActiveAlert | null) => void
 }) {
   const heading = useId()
-  const [viewport, setViewport] = useState<CoordinateViewport | null>(null)
-  const keepInView = useCallback((points: Coordinates[]) => setViewport((current) => fitPoints(current, points) ?? current), [])
-  const onPosition = useCallback((position: Coordinates) => keepInView([position]), [keepInView])
-  const onSnapshot = useCallback((snapshot: GeofenceSnapshot) => {
-    if (snapshot.geofence) keepInView(geofenceBoundary(snapshot.geofence))
-  }, [keepInView])
-  const locationFeed = useLocationFeed({ childId, enabled: paired, onUnavailable, onPosition })
-  const geofenceFeed = useGeofenceFeed({ childId, onUnavailable, onSnapshot })
+  const locationFeed = useLocationFeed({ childId, enabled: paired, onUnavailable })
+  const geofenceFeed = useGeofenceFeed({ childId, onUnavailable })
   const { snapshot } = geofenceFeed
   const saved = snapshot?.geofence ?? null
 
@@ -125,19 +117,9 @@ export function ChildMonitoring({ childId, paired, onUnavailable, onAlertChange 
     <Card>
       <section aria-labelledby={heading}>
         <h2 id={heading}>Location map</h2>
-        <CoordinateMap location={location} viewport={viewport} fresh={fresh} savedArea={savedArea} draft={overlay}
+        <StreetMap location={location} fresh={fresh} savedArea={savedArea} draft={overlay}
+          ready={Boolean(snapshot) && (!paired || Boolean(locationFeed.report) || locationFeed.failed)}
           disabled={!snapshot || writing} onPick={(point) => edit(pickDraftPoint(editor.draft, point))} />
-        <div className={styles.actions}>
-          <Button variant="secondary" disabled={!overlay}
-            onClick={() => overlay && setViewport(frameViewport(overlay.area.length ? overlay.area : overlay.markers.map(({ point }) => point)))}>
-            Fit draft
-          </Button>
-          <Button variant="secondary" disabled={!savedArea && !location}
-            onClick={() => setViewport(frameViewport([...(savedArea ?? []), ...(location ? [location] : [])]))}>
-            Fit location and geofence
-          </Button>
-          <Button variant="secondary" onClick={() => setViewport(worldViewport)}>Show world view</Button>
-        </div>
         {locationFeed.failed && <p role="alert">Location could not be refreshed. Retrying…</p>}
         {location ? <div>
           <h3>{fresh ? 'Current location' : 'Last known location'}</h3>
