@@ -7,7 +7,8 @@ import { Notice } from '../../components/ui/Notice'
 import { api, ApiError, errorText } from '../../shared/api/client'
 import type { TwoStepSetup, TwoStepStatus } from '../../shared/api/types'
 import { QrCode } from './QrCode'
-import { codeError, recoveryCodeError, setupKeyGroups } from './codes'
+import { codeError, proofError, proofOf, setupKeyGroups } from './codes'
+import { CodeInput, ProofInput, ProofSwitch } from './ProofInput'
 import styles from './TwoStepCard.module.css'
 
 type View =
@@ -53,20 +54,20 @@ export function TwoStepCard() {
     requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }))
   }
 
-  const run = async (action: () => Promise<void>, rejected: string) => {
+  const run = async (action: () => Promise<void>, rejected?: string) => {
     setBusy(true)
     setError('')
     setNotice('')
     try { await action() }
     catch (failure) {
-      if (failure instanceof ApiError && failure.status === 400) setError(rejected)
+      if (rejected && failure instanceof ApiError && failure.status === 400) setError(rejected)
       else if (failure instanceof ApiError && failure.status === 409) { setError(''); await load() }
       else setError(errorText(failure))
     }
     finally { setBusy(false) }
   }
 
-  const start = () => run(async () => show({ kind: 'setup', setup: await api.startTwoStep() }), errorText(new ApiError(400)))
+  const start = () => run(async () => show({ kind: 'setup', setup: await api.startTwoStep() }))
 
   const confirm = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -77,10 +78,10 @@ export function TwoStepCard() {
 
   const turnOff = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const invalid = (!password ? 'Enter your password.' : '') || (useRecovery ? recoveryCodeError(code) : codeError(code))
+    const invalid = (!password ? 'Enter your password.' : '') || proofError(useRecovery, code)
     if (invalid) { setError(invalid); return }
     await run(async () => {
-      await api.turnOffTwoStep(password, useRecovery ? { recoveryCode: code } : { code })
+      await api.turnOffTwoStep(password, proofOf(useRecovery, code))
       show({ kind: 'off' })
     }, wrongTurnOff)
   }
@@ -119,8 +120,7 @@ export function TwoStepCard() {
       <QrCode value={view.setup.uri} label="QR code for your authenticator app. If you cannot scan it, type the setup key shown below." />
       <p>Setup key: <code aria-label="Setup key" className={styles.key}>{setupKeyGroups(view.setup.secret)}</code></p>
       <form noValidate className={styles.form} onSubmit={(event) => void confirm(event)} aria-busy={busy}>
-        <Input label="Code from the app" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6}
-          value={code} onChange={(event) => setCode(event.target.value.trim())} readOnly={busy} required />
+        <CodeInput value={code} onChange={setCode} readOnly={busy} />
         <div className={styles.actions}>
           <Button type="submit" disabled={busy}>{busy ? 'Confirming…' : 'Confirm'}</Button>
           <Button variant="secondary" disabled={busy} onClick={() => show({ kind: 'off' })}>Cancel</Button>
@@ -146,16 +146,10 @@ export function TwoStepCard() {
         <h3>Turn off two-step verification</h3>
         <Input label="Password" name="password" type="password" autoComplete="current-password" maxLength={128}
           value={password} onChange={(event) => setPassword(event.target.value)} readOnly={busy} required />
-        {useRecovery
-          ? <Input key="recovery" label="Recovery code" name="recoveryCode" autoComplete="off" maxLength={32}
-            value={code} onChange={(event) => setCode(event.target.value.trim())} readOnly={busy} required />
-          : <Input key="code" label="Code from the app" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6}
-            value={code} onChange={(event) => setCode(event.target.value.trim())} readOnly={busy} required />}
+        <ProofInput useRecovery={useRecovery} value={code} onChange={setCode} readOnly={busy} />
         <div className={styles.actions}>
           <Button type="submit" variant="secondary" disabled={busy}>{busy ? 'Turning off…' : 'Turn off'} <ShieldOff size={16} aria-hidden="true" /></Button>
-          <Button variant="secondary" disabled={busy} onClick={() => { setUseRecovery(!useRecovery); setCode(''); setError('') }}>
-            {useRecovery ? 'Use a code from the app' : 'Use a recovery code'}
-          </Button>
+          <ProofSwitch useRecovery={useRecovery} disabled={busy} onSwitch={() => { setUseRecovery(!useRecovery); setCode(''); setError('') }} />
         </div>
       </form>
     </>}

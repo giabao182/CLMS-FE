@@ -42,6 +42,14 @@ export function errorText(error: unknown): string {
 
 let authEpoch = 0
 
+const proofFields = (proof: SecondFactorProof): SecondFactorProof =>
+  'code' in proof ? { code: proof.code } : { recoveryCode: proof.recoveryCode }
+
+function sessionChanged() {
+  authEpoch++
+  window.dispatchEvent(new Event('clms-session-changed'))
+}
+
 const childPath = (id: string) => `/children/${encodeURIComponent(id)}`
 const maxFreshGpsAge = 5000
 
@@ -93,15 +101,12 @@ export const api = {
     request<Account>('/auth/register', 'POST', { email, password }, signal, false),
   async login(email: string, password: string, signal?: AbortSignal): Promise<Account | SecondFactorRequired> {
     const result = await request<Account | SecondFactorRequired>('/auth/login', 'POST', { email, password }, signal, false)
-    authEpoch++
-    window.dispatchEvent(new Event('clms-session-changed'))
+    sessionChanged()
     return result
   },
   async secondFactor(proof: SecondFactorProof, signal?: AbortSignal): Promise<Account> {
-    const body = 'code' in proof ? { code: proof.code } : { recoveryCode: proof.recoveryCode }
-    const account = await request<Account>('/auth/second-factor', 'POST', body, signal, false)
-    authEpoch++
-    window.dispatchEvent(new Event('clms-session-changed'))
+    const account = await request<Account>('/auth/second-factor', 'POST', proofFields(proof), signal, false)
+    sessionChanged()
     return account
   },
   twoStep: (signal?: AbortSignal) => request<TwoStepStatus>('/auth/two-step', 'GET', undefined, signal),
@@ -113,8 +118,7 @@ export const api = {
     return recoveryCodes
   },
   turnOffTwoStep: (password: string, proof: SecondFactorProof, signal?: AbortSignal) =>
-    request<void>('/auth/two-step', 'DELETE',
-      'code' in proof ? { password, code: proof.code } : { password, recoveryCode: proof.recoveryCode }, signal),
+    request<void>('/auth/two-step', 'DELETE', { password, ...proofFields(proof) }, signal),
   async logout(): Promise<void> {
     try {
       await request<void>('/auth/logout', 'POST')

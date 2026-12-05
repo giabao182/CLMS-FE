@@ -81,6 +81,7 @@
   --map-height-compact: 280px;
   --topbar-height: 64px;
   --qr-size: 14rem;
+  --recovery-code-width: 9rem;
 
   --z-map-overlay: 500;
   --z-alert-bar: 1100;
