@@ -21,39 +21,52 @@
   overflow-wrap: anywhere;
 }
 
-.coordinateMap {
-  display: block;
-  width: 100%;
-  height: auto;
+.streetMap {
+  display: grid;
+  gap: 8px;
   max-width: 48rem;
   margin-block: 1rem;
 }
 
-.mapBackground { fill: var(--primary-soft); }
-.mapGrid { stroke: var(--border); }
-.mapLabel { fill: var(--text); }
-.currentMarker { fill: var(--primary); stroke: var(--surface); }
-.lastKnownMarker { fill: var(--muted); stroke: var(--surface); }
-
-.savedArea { fill: color-mix(in srgb, var(--primary) 18%, transparent); stroke: var(--primary); }
-.draftArea { fill: none; stroke: var(--primary-hover); }
-.draftPoint circle { fill: var(--primary-hover); stroke: var(--surface); }
-.draftPoint text { fill: var(--text); }
-.mapCursor { visibility: hidden; stroke: var(--text); }
-
-.mapPicker {
-  display: block;
-  width: 100%;
-  max-width: 48rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: crosshair;
+.mapFrame {
+  position: relative;
 }
 
-.mapPicker:disabled { cursor: default; }
-.mapPicker:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
-.mapPicker:focus-visible .mapCursor { visibility: visible; }
+.mapCanvas {
+  height: 360px;
+  border-radius: 12px;
+  background: var(--primary-soft);
+}
+
+.mapCanvas[aria-disabled] { cursor: default; }
+
+.currentMarker { fill: var(--primary); fill-opacity: 1; stroke: var(--surface); }
+.lastKnownMarker { fill: var(--muted); fill-opacity: 1; stroke: var(--surface); }
+.savedArea { fill: var(--primary); fill-opacity: 0.18; stroke: var(--primary); }
+.draftArea { fill: none; stroke: var(--primary-hover); }
+.draftPoint { fill: var(--primary-hover); fill-opacity: 1; stroke: var(--surface); }
+.draftLabel { font-weight: 700; }
+
+.crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 500;
+  width: 28px;
+  height: 28px;
+  translate: -50% -50%;
+  visibility: hidden;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--text), var(--text)) center / 2px 100% no-repeat,
+    linear-gradient(var(--text), var(--text)) center / 100% 2px no-repeat;
+}
+
+.mapFrame:has(:global(.leaflet-container):focus-visible) .crosshair { visibility: visible; }
+
+@media (max-width: 480px) {
+  .mapCanvas { height: 300px; }
+}
 
 .actions {
   display: flex;

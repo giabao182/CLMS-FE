@@ -3,9 +3,8 @@ import { test } from 'node:test'
 import { api, ApiError } from '../src/shared/api/client.ts'
 import { createSessionController } from '../src/shared/sessionController.ts'
 import { childProfilePath, pageTitle } from '../src/app/navigation.ts'
-import {
-  coordinateProjection, fitPoints, frameViewport, geofenceBoundary, mapHeight, mapWidth, worldViewport,
-} from '../src/shared/coordinateProjection.ts'
+import { geofenceBoundary } from '../src/shared/geofenceGeometry.ts'
+import { centerTarget, initialView, mapPath, mapPoint, markerLabel, tileSettings } from '../src/shared/streetMapView.ts'
 import { draftFromGeofence, draftOverlay, parseDraft, pickDraftPoint } from '../src/features/geofences/geofenceDraft.ts'
 import { monitoringFailureText, rejectedGeofence, saveFailureText } from '../src/features/geofences/geofenceMessages.ts'
 
@@ -165,37 +164,68 @@ test('a protected 401 from a geofence write expires the session', async () => {
   }
 })
 
-const continuous = (path) => path.slice(1).every((point, index) => Math.abs(point.x - path[index].x) < mapWidth)
-const onMap = (path) => path.every(({ x, y }) => x >= 0 && x <= mapWidth && y >= 0 && y <= mapHeight)
+const osmTiles = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+const steps = (path) => path.slice(1).map((point, index) => Math.abs(point.lon - path[index].lon))
 
-test('a saved circle across the antimeridian is traced as one framed ring', () => {
+test('street map tiles follow the OpenStreetMap tile policy and a build can override the URL', () => {
+  assert.deepEqual(tileSettings(), {
+    url: osmTiles,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    maxZoom: 19,
+  })
+  assert.equal(tileSettings('https://tiles.example.test/{z}/{x}/{y}.png').url, 'https://tiles.example.test/{z}/{x}/{y}.png')
+  assert.equal(tileSettings(' ').url, osmTiles)
+})
+
+test('the map opens on the world without data and otherwise frames the position and geofence', () => {
+  assert.deepEqual(initialView([]), { center: { lat: 0, lon: 0 }, zoom: 2 })
+  assert.deepEqual(initialView([{ lat: 10.77, lon: 106.66 }, { lat: 10.78, lon: 106.67 }, { lat: 10.775, lon: 106.65 }]),
+    { bounds: [{ lat: 10.77, lon: 106.65 }, { lat: 10.78, lon: 106.67 }] })
+  assert.deepEqual(initialView([{ lat: 10.77, lon: 106.66 }]), { bounds: [{ lat: 10.77, lon: 106.66 }, { lat: 10.77, lon: 106.66 }] })
+})
+
+test('a saved circle across the antimeridian is framed and drawn as one ring', () => {
   const circle = { type: 'CIRCLE', center: { lat: 10, lon: 179.9995 }, radiusMeters: 100 }
   const ring = geofenceBoundary(circle)
   assert.equal(ring.length, 72)
   assert(ring.some(({ lon }) => lon < 0) && ring.every(({ lon }) => lon >= -180 && lon <= 180))
-  const path = coordinateProjection(frameViewport(ring)).projectPath(ring)
-  assert(continuous(path) && onMap(path))
+  assert(steps(mapPath(ring)).every((step) => step < 0.01))
+  const { bounds: [southWest, northEast] } = initialView(ring)
+  assert(northEast.lon - southWest.lon < 0.01 && northEast.lon > 180)
 })
 
-test('a four-point geofence across the antimeridian keeps its submitted order on the map', () => {
-  const polygon = { type: 'POLYGON', points: [
-    { lat: 10, lon: 179.999 }, { lat: 10, lon: -179.999 }, { lat: 10.001, lon: -179.999 }, { lat: 10.001, lon: 179.999 },
-  ] }
-  const projection = coordinateProjection(frameViewport(geofenceBoundary(polygon)))
-  const path = projection.projectPath(polygon.points)
-  assert(continuous(path) && onMap(path))
-  assert(path[1].x > path[0].x && path[2].y < path[1].y)
-  const including = coordinateProjection(fitPoints(frameViewport(polygon.points), [{ lat: 10.0005, lon: -179.9 }]))
-  assert(onMap(including.projectPath(polygon.points)))
+test('a four-point geofence across the antimeridian keeps its submitted order and frames a nearby position', () => {
+  const points = [{ lat: 10, lon: 179.999 }, { lat: 10, lon: -179.999 }, { lat: 10.001, lon: -179.999 }, { lat: 10.001, lon: 179.999 }]
+  const path = mapPath(points)
+  assert.deepEqual(path.map(({ lat }) => lat), [10, 10, 10.001, 10.001])
+  assert(path[1].lon > path[0].lon && steps(path).every((step) => step < 0.01))
+  const { bounds: [southWest, northEast] } = initialView([...points, { lat: 10.0005, lon: -179.9 }])
+  assert.equal(southWest.lon, 179.999)
+  assert(Math.abs(northEast.lon - 180.1) < 1e-9)
 })
 
-test('a map point converts back to the coordinates it was drawn from', () => {
-  const projection = coordinateProjection(frameViewport([{ lat: 10.77, lon: 106.66 }, { lat: 10.78, lon: 106.67 }]))
-  const point = projection.unproject(projection.project({ lat: 10.775, lon: 106.665 }))
-  assert(Math.abs(point.lat - 10.775) < 1e-9 && Math.abs(point.lon - 106.665) < 1e-9)
-  const world = coordinateProjection(worldViewport)
-  assert.deepEqual(world.unproject({ x: mapWidth / 2, y: mapHeight / 2 }), { lat: 0, lon: 0 })
-  assert(onMap([world.project({ lat: 89, lon: 179 }), world.project({ lat: -89, lon: -179 })]))
+test('a position and draft points beside an antimeridian geofence are drawn on the same world copy as the ring', () => {
+  const ring = geofenceBoundary({ type: 'CIRCLE', center: { lat: 10, lon: 179.9995 }, radiusMeters: 100 })
+  const reference = ring[0].lon
+  const position = { lat: 10.0001, lon: -179.9 }
+  const drawn = mapPoint(position, reference)
+  assert.equal(drawn.lat, position.lat)
+  assert(Math.abs(drawn.lon - 180.1) < 1e-9)
+  const { bounds: [southWest, northEast] } = initialView([...ring, position], reference)
+  assert(drawn.lon >= southWest.lon && drawn.lon <= northEast.lon, 'The framed view contains the drawn position')
+  const draft = [{ lat: 10, lon: -179.999 }, { lat: 10.001, lon: 179.999 }]
+  assert.deepEqual(mapPath(draft, reference).map(({ lon }) => Math.round(lon * 1000) / 1000), [180.001, 179.999])
+  const { bounds: [draftWest, draftEast] } = initialView(draft, reference)
+  assert(draftWest.lon > 179.99 && draftEast.lon < 180.01, 'A draft is framed where it is drawn')
+  assert.deepEqual(mapPoint({ lat: 10.77, lon: 106.66 }, 106.65), { lat: 10.77, lon: 106.66 })
+})
+
+test('centering returns to the latest position at street zoom and labels the marker by freshness', () => {
+  const position = { lat: 10.77, lon: 106.66 }
+  assert.deepEqual(centerTarget(position, 4), { center: position, zoom: 16 })
+  assert.deepEqual(centerTarget(position, 18), { center: position, zoom: 18 })
+  assert.equal(markerLabel(true), 'Current location')
+  assert.equal(markerLabel(false), 'Last known location')
 })
 
 test('a circle draft needs a center in range and a positive radius in meters', () => {

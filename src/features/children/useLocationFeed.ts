@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../shared/api/client'
-import type { ChildLocationReport, Coordinates } from '../../shared/api/types'
+import type { ChildLocationReport } from '../../shared/api/types'
 import { useRefreshLoop } from '../../shared/useRefreshLoop'
 
 interface LocationView {
@@ -9,11 +9,10 @@ interface LocationView {
   deadline: number | null
 }
 
-export function useLocationFeed({ childId, enabled, onUnavailable, onPosition }: {
+export function useLocationFeed({ childId, enabled, onUnavailable }: {
   childId: string
   enabled: boolean
   onUnavailable: () => void
-  onPosition: (position: Coordinates) => void
 }) {
   const [view, setView] = useState<LocationView>({ report: null, failed: false, deadline: null })
   const [expiredTimestamp, setExpiredTimestamp] = useState<string | null>(null)
@@ -22,7 +21,6 @@ export function useLocationFeed({ childId, enabled, onUnavailable, onPosition }:
     const { report, freshForMs } = await api.location(childId, signal)
     if (signal.aborted) return
     const deadline = freshForMs === null ? null : performance.now() + freshForMs
-    if (report.location) onPosition(report.location)
     setView((previous) => {
       const samePosition = previous.report?.location?.updatedAt === report.location?.updatedAt
       return {
@@ -31,7 +29,7 @@ export function useLocationFeed({ childId, enabled, onUnavailable, onPosition }:
           ? Math.min(deadline, previous.deadline) : deadline,
       }
     })
-  }, [childId, onPosition])
+  }, [childId])
   const onFailure = useCallback(() => setView((previous) => ({ ...previous, failed: true })), [])
   useRefreshLoop({ enabled, read, onUnavailable, onFailure })
 

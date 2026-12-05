@@ -6,8 +6,27 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { crc32, deflateSync } from 'node:zlib'
 
 const root = resolve(import.meta.dirname, '..')
+
+function blankTile() {
+  const chunk = (type, data) => {
+    const length = Buffer.alloc(4)
+    length.writeUInt32BE(data.length)
+    const body = Buffer.concat([Buffer.from(type, 'ascii'), data])
+    const checksum = Buffer.alloc(4)
+    checksum.writeUInt32BE(crc32(body))
+    return Buffer.concat([length, body, checksum])
+  }
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(256, 0)
+  header.writeUInt32BE(256, 4)
+  header.set([8, 2, 0, 0, 0], 8)
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(256 * 3, 0xee)])
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', header),
+    chunk('IDAT', deflateSync(Buffer.concat(Array.from({ length: 256 }, () => row)))), chunk('IEND', Buffer.alloc(0))])
+}
 export async function withDemoBrowser(run, backendEnv = {}) {
   const backend = process.env.CLMS_TEST_BACKEND_DIR && resolve(process.env.CLMS_TEST_BACKEND_DIR)
   const chrome = process.env.CLMS_TEST_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
@@ -86,8 +105,18 @@ export async function withDemoBrowser(run, backendEnv = {}) {
 
     const pending = new Map()
     let sequence = 0
+    const tiles = { png: blankTile(), requests: [], failing: false, fail(value) { this.failing = value } }
     socket.addEventListener('message', ({ data }) => {
       const message = JSON.parse(data)
+      if (message.method === 'Fetch.requestPaused') {
+        const { requestId, request } = message.params
+        tiles.requests.push({ url: request.url, headers: request.headers })
+        socket.send(JSON.stringify(tiles.failing
+          ? { id: ++sequence, method: 'Fetch.failRequest', params: { requestId, errorReason: 'InternetDisconnected' } }
+          : { id: ++sequence, method: 'Fetch.fulfillRequest', params: { requestId, responseCode: 200, body: tiles.png.toString('base64'),
+            responseHeaders: [{ name: 'Content-Type', value: 'image/png' }, { name: 'Access-Control-Allow-Origin', value: '*' }] } }))
+        return
+      }
       const command = pending.get(message.id)
       if (!command) return
       pending.delete(message.id)
@@ -139,7 +168,8 @@ export async function withDemoBrowser(run, backendEnv = {}) {
 
     await send('Page.enable')
     await send('Network.enable')
-    await run({ apiOrigin, backend, origin, runCli, expireSessions, send, evaluate, until, wait, hasText, waitText, go, onPage, back, fill, click })
+    await send('Fetch.enable', { patterns: [{ urlPattern: '*openstreetmap.org/*', requestStage: 'Request' }] })
+    await run({ tiles, apiOrigin, backend, origin, runCli, expireSessions, send, evaluate, until, wait, hasText, waitText, go, onPage, back, fill, click })
   } finally {
     socket?.close()
     for (const child of processes.reverse()) child.kill()

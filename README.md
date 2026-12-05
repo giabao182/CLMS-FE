@@ -4,7 +4,7 @@ Frontend môn Công nghệ phần mềm nâng cao (CNPMNC), Assignment 3. Websit
 
 **Ngôn ngữ giao diện: tiếng Anh (English).** Áp dụng cho tất cả màn hình, điều hướng, label, lỗi, thông báo demo và nhãn dữ liệu mock. Tài liệu trao đổi nội bộ có thể viết tiếng Việt. Hai thành viên FE và AI hỗ trợ phải giữ quy ước này khi phát triển feature mới.
 
-The Demo 1 website connects sign-up, sign-in, sign-out, and the protected children overview to the parent API. From a child profile, a parent can edit the display name, pair a prepared Arduino device, and see GPS on a coordinate map. Use fictitious accounts.
+The Demo 1 website connects sign-up, sign-in, sign-out, and the protected children overview to the parent API. From a child profile, a parent can edit the display name, pair a prepared Arduino device, and see GPS on a street map. Use fictitious accounts.
 
 ## Cài đặt và chạy
 
@@ -19,6 +19,8 @@ Open the printed Vite URL using `localhost`, normally `http://localhost:5173`. V
 
 Follow the [Demo 1 parent API handoff](https://github.com/DuyTuong101/clms-child-location-monitoring-system/blob/main/docs/api/demo-1-parent-api.md#prepare-and-pair-the-phone) to prepare the device and issue its single-use pairing code. Open the intended child profile, confirm the physical device, and redeem the code. The map uses the latest accepted Cloud timestamp. It keeps the point and timestamp under **Last known location** when GPS expires. If a refresh stalls, the browser ages the point using the response's server time and elapsed browser time.
 
+The street map uses Leaflet with standard OpenStreetMap tiles and follows the [OSMF tile usage policy](https://operations.osmfoundation.org/policies/tiles/). It frames the position and saved geofence once, then moves only when the parent pans, zooms, or uses **Center on latest location**. Set `VITE_CLMS_TILE_URL` at build time to load tiles from another provider. Tile requests reveal the viewed area to the tile server, so a production deployment needs a contracted or self-hosted tile provider.
+
 On the same profile, save a circle or a four-point geofence by picking points on the map or typing coordinates, then turn monitoring on or off. The website checks only field formats and ranges. The backend decides whether a four-point shape is valid. The page shows the server's monitoring result and shows **Unknown** when a refresh fails or the current position expires.
 
 While the page shows **Outside zone**, a banner at the top of the profile names the child and gives the position and Cloud update time that opened the out-of-area alert. The banner stays the same for one outside episode, clears when the child is back inside, and is hidden whenever the result shows **Unknown**.
@@ -32,9 +34,10 @@ node tests/smoke-scrum-13.mjs
 node tests/smoke-scrum-14.mjs
 node tests/smoke-scrum-15.mjs
 node tests/smoke-scrum-16.mjs
+node tests/smoke-scrum-17.mjs
 ```
 
-`build` typechecks the app and writes `dist/`. The browser smoke tests require a compiled backend and Chrome. Set `CLMS_TEST_CHROME` if Chrome is installed elsewhere. Each suite starts isolated loopback processes and uses a temporary SQLite database. The SCRUM-14, SCRUM-15, and SCRUM-16 suites send controlled reports through the existing Arduino webhook. A deployed build needs same-origin API forwarding and an SPA fallback for UI routes.
+`build` typechecks the app and writes `dist/`. The browser smoke tests require a compiled backend and Chrome. Set `CLMS_TEST_CHROME` if Chrome is installed elsewhere. Each suite starts isolated loopback processes and uses a temporary SQLite database. The SCRUM-14 to SCRUM-17 suites send controlled reports through the existing Arduino webhook. Headless Chrome serves a blank tile for every OpenStreetMap request, so the suites never contact the tile servers. A deployed build needs same-origin API forwarding and an SPA fallback for UI routes.
 
 ## Demo 1 routes
 
