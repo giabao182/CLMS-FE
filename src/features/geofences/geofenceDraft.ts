@@ -23,8 +23,9 @@ export interface GeofenceDraft {
 }
 
 export const circleError = 'Enter a center latitude from -90 to 90, a longitude from -180 to 180, and a radius greater than 0 meters.'
-const defaultRadius = '100'
 export const polygonError = 'Enter a latitude from -90 to 90 and a longitude from -180 to 180 for all four points.'
+
+const defaultRadius = '100'
 
 const toFields = (point?: Coordinates): CoordinateFields =>
   ({ lat: point ? String(point.lat) : '', lon: point ? String(point.lon) : '' })

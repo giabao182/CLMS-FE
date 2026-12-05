@@ -53,7 +53,7 @@ Shared components live in `src/components` and own their CSS modules. Feature co
 
 ## Map
 
-Leaflet keeps its behaviour. The canvas, the zoom and attribution controls, the saved and draft areas, the markers, the draft point labels, the circle handles, and the keyboard crosshair take their colours, radii, and focus ring from tokens. The center handle is a surface dot with a primary ring and the edge handle a filled primary dot. Handles serve pointer and touch only; keyboard users shape the circle through its fields.
+Leaflet keeps its behaviour. The canvas, the zoom and attribution controls, the saved and draft areas, the markers, the draft point labels, the circle handles, and the keyboard crosshair take their colours, radii, and focus ring from tokens. The center handle is a surface dot with a primary ring and the edge handle a filled primary dot. Handles serve pointer and touch only; keyboard users shape the circle through its fields. The center handle shows the `move` cursor and the edge handle `grab`, in place of the pointer cursor, and both show `not-allowed` while the map is disabled. The edge handle sits above the center handle, so a radius dragged down to the center can be dragged out again, and a tap on either handle never sets a map point.
 
 ## Rules
 

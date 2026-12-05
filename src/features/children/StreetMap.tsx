@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { CircleMarker, MapContainer, Marker, Polygon, Polyline, TileLayer, Tooltip, useMapEvents } from 'react-leaflet'
 import { Button } from '../../components/ui/Button'
 import type { Coordinates } from '../../shared/api/types'
-import { edgeHandle, handleBearing, wrapLongitude } from '../../shared/geofenceGeometry'
+import { bearingDegrees, destinationPoint, eastBearing, wrapLongitude } from '../../shared/geofenceGeometry'
 import { centerTarget, initialView, mapPath, mapPoint, markerLabel, tileSettings, type MapView } from '../../shared/streetMapView'
 import type { DraftOverlay } from '../geofences/geofenceDraft'
 import styles from './StreetMap.module.css'
@@ -12,7 +12,9 @@ import styles from './StreetMap.module.css'
 const tiles = tileSettings(import.meta.env.VITE_CLMS_TILE_URL)
 const toLatLng = ({ lat, lon }: Coordinates): [number, number] => [lat, lon]
 const fromLatLng = ({ lat, lng }: LatLng): Coordinates => ({ lat, lon: wrapLongitude(lng) })
-const labelled = (name: string) => ({ add: (event: LeafletEvent) => (event.target as Path).getElement()?.setAttribute('aria-label', name) })
+const withAttribute = (name: string, value: string) =>
+  ({ add: (event: LeafletEvent) => (event.target as Path | LeafletMarker).getElement()?.setAttribute(name, value) })
+const labelled = (name: string) => withAttribute('aria-label', name)
 const doubleClickWindowMs = 250
 const handleIcon = (name: 'center' | 'edge') => divIcon({
   className: `${styles.handle} ${name === 'center' ? styles.centerHandle : styles.edgeHandle}`,
@@ -20,7 +22,8 @@ const handleIcon = (name: 'center' | 'edge') => divIcon({
   iconSize: [44, 44],
 })
 const handleIcons = { center: handleIcon('center'), edge: handleIcon('edge') }
-const hidden = { add: (event: LeafletEvent) => (event.target as LeafletMarker).getElement()?.setAttribute('aria-hidden', 'true') }
+const handleEvents = { ...withAttribute('aria-hidden', 'true'), click: () => undefined }
+const edgeOnTop = 1000
 
 export interface CircleEditing {
   center: Coordinates
@@ -30,23 +33,29 @@ export interface CircleEditing {
   onMoveEdge: (point: Coordinates) => void
 }
 
-function CircleHandles({ circle, reference, disabled }: { circle: CircleEditing; reference?: number; disabled: boolean }) {
-  const [bearing, setBearing] = useState(90)
+function CircleHandles({ circle, bearing, onTurn, reference, disabled }: {
+  circle: CircleEditing
+  bearing: number
+  onTurn: (degrees: number) => void
+  reference?: number
+  disabled: boolean
+}) {
   const { center, radiusMeters, onMoveCenter, onMoveEdge } = circle
   const position = (point: Coordinates) => toLatLng(mapPoint(point, reference))
   const dragged = (event: LeafletEvent) => fromLatLng((event.target as LeafletMarker).getLatLng())
   const moveEdge = (event: LeafletEvent) => {
     const point = dragged(event)
-    setBearing(handleBearing(center, point))
+    onTurn(bearingDegrees(center, point))
     onMoveEdge(point)
   }
   return <>
     <Marker position={position(center)} icon={handleIcons.center} draggable={!disabled} keyboard={false} autoPan={false}
-      eventHandlers={{ ...hidden, drag: (event) => onMoveCenter(dragged(event)) }} />
-    <Marker position={position(edgeHandle(center, radiusMeters, bearing))} icon={handleIcons.edge} draggable={!disabled}
-      keyboard={false} autoPan={false} eventHandlers={{ ...hidden, drag: moveEdge }} />
+      eventHandlers={{ ...handleEvents, drag: (event) => onMoveCenter(dragged(event)) }} />
+    <Marker position={position(destinationPoint(center, radiusMeters, bearing))} icon={handleIcons.edge} draggable={!disabled}
+      keyboard={false} autoPan={false} zIndexOffset={edgeOnTop} eventHandlers={{ ...handleEvents, drag: moveEdge }} />
   </>
 }
+
 const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 function showView(map: LeafletMap, view: MapView) {
@@ -89,6 +98,8 @@ export function StreetMap({ location, fresh, ready, savedArea = null, draft = nu
   const instructions = useId()
   const [map, setMap] = useState<LeafletMap | null>(null)
   const [centerText, setCenterText] = useState('')
+  const [edgeBearing, setEdgeBearing] = useState({ revision: -1, degrees: eastBearing })
+  const bearing = circle && edgeBearing.revision === circle.revision ? edgeBearing.degrees : eastBearing
   const framed = useRef(false)
   const label = markerLabel(fresh)
   const contents = [savedArea && 'saved allowed area', draft && 'draft allowed area'].filter(Boolean).join(' and ')
@@ -140,7 +151,8 @@ export function StreetMap({ location, fresh, ready, savedArea = null, draft = nu
         </CircleMarker>)}
         {location && <CircleMarker key={label} center={toLatLng(mapPoint(location, reference))} radius={10} eventHandlers={labelled(`${label} marker`)}
           pathOptions={{ className: fresh ? styles.currentMarker : styles.lastKnownMarker, weight: 3, interactive: false }} />}
-        {circle && <CircleHandles key={circle.revision} circle={circle} reference={reference} disabled={disabled} />}
+        {circle && <CircleHandles circle={circle} bearing={bearing} reference={reference} disabled={disabled}
+          onTurn={(degrees) => setEdgeBearing({ revision: circle.revision, degrees })} />}
         {onPick && <MapEvents onPick={pick} onCenter={setCenterText} />}
       </MapContainer>
       {onPick && <span className={styles.crosshair} aria-hidden="true" />}

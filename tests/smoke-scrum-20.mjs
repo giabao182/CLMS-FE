@@ -125,6 +125,21 @@ await withDemoBrowser(async ({ origin, runCli, send, evaluate, wait, waitText, g
   const shrunk = await fields()
   assert.match(shrunk.radius, /^[1-9]\d*$/, 'A radius dragged onto the center stays at least 1 m')
   assert(Number(shrunk.radius) < 30, 'Dragging the edge inward shrinks the radius')
+  assert.equal(await evaluate(`(() => {
+    const centerHandle = document.querySelector('[data-handle=center]').getBoundingClientRect()
+    const hit = document.elementFromPoint(centerHandle.x + centerHandle.width / 2, centerHandle.y + centerHandle.height / 2)
+    return hit?.closest('.leaflet-marker-icon')?.querySelector('[data-handle]')?.dataset.handle
+  })()`), 'edge', 'An edge handle over the center handle stays on top so the radius can be dragged out again')
+  await fill('radiusMeters', '200')
+  await pause(200)
+  for (const name of ['edge', 'center']) {
+    const before = await fields()
+    const spot = (await handles())[name]
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: spot.x + 3, y: spot.y + 3, button: 'left', buttons: 1, clickCount: 1 })
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: spot.x + 3, y: spot.y + 3, button: 'left', buttons: 0, clickCount: 1 })
+    await pause(500)
+    assert.deepEqual(await fields(), before, `Tapping the ${name} handle without dragging changes nothing`)
+  }
   assert.deepEqual(await api('GET'), savedCircle, 'Resizing never saves')
   console.log('PASS edge: dragging the edge handle sets the radius in whole meters above zero, keeps the center, and saves nothing.')
   if (!reached('fields')) return
@@ -145,6 +160,15 @@ await withDemoBrowser(async ({ origin, runCli, send, evaluate, wait, waitText, g
     'Typing a center moves the center handle')
   near({ x: typedCenter.edge.x - typedCenter.center.x, y: typedCenter.edge.y - typedCenter.center.y },
     { x: typedRadius.edge.x - typedRadius.center.x, y: typedRadius.edge.y - typedRadius.center.y }, 1, 'The edge handle moves with a typed center')
+  await mouseDrag(typedCenter.edge, { x: typedCenter.center.x, y: typedCenter.center.y - spread(typedCenter) })
+  const turned = await handles()
+  assert(turned.edge.y < turned.center.y - 20 && Math.abs(turned.edge.x - turned.center.x) <= 3, 'The edge handle turns to the north')
+  const turnedRadius = await field('radiusMeters')
+  await fill('radiusMeters', '')
+  await wait(`document.querySelectorAll('[data-handle]').length === 0`, 'no handles while the radius is empty')
+  await fill('radiusMeters', turnedRadius)
+  await wait(`document.querySelectorAll('[data-handle]').length === 2`, 'handles after retyping the radius')
+  near((await handles()).edge, turned.edge, 2, 'Retyping the radius keeps the bearing where the edge handle was released')
 
   await click('Discard changes')
   await wait(`document.querySelector('[name=radiusMeters]').value === '200'`, 'discarded draft')

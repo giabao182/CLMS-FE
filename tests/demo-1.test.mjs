@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { api, ApiError } from '../src/shared/api/client.ts'
 import { createSessionController } from '../src/shared/sessionController.ts'
 import { childProfilePath, pageTitle } from '../src/app/navigation.ts'
-import { edgeHandle, geofenceBoundary, handleBearing } from '../src/shared/geofenceGeometry.ts'
+import { bearingDegrees, destinationPoint, geofenceBoundary } from '../src/shared/geofenceGeometry.ts'
 import { centerTarget, initialView, mapPath, mapPoint, markerLabel, tileSettings } from '../src/shared/streetMapView.ts'
 import { draftFromGeofence, draftOverlay, dragCircleCenter, dragCircleEdge, parseDraft, pickDraftPoint } from '../src/features/geofences/geofenceDraft.ts'
 import { excludedIn } from './parent-facing.mjs'
@@ -259,18 +259,18 @@ test('dragging the circle handles moves the center and sets the radius in whole 
   assert.deepEqual(dragCircleEdge(draft, { lat: 0, lon: 0.001 }).center, draft.center)
 })
 
-test('the edge handle sits on the circle at its bearing and starts due east', () => {
+test('a destination lies on the circle at its bearing and defaults to due east', () => {
   const oneDegree = 6371008.8 * Math.PI / 180
   const near = (actual, expected) => {
     assert(Math.abs(actual.lat - expected.lat) < 1e-9 && Math.abs(actual.lon - expected.lon) < 1e-9,
       `${JSON.stringify(actual)} is near ${JSON.stringify(expected)}`)
   }
-  near(edgeHandle({ lat: 0, lon: 0 }, oneDegree), { lat: 0, lon: 1 })
-  near(edgeHandle({ lat: 0, lon: 0 }, oneDegree, 0), { lat: 1, lon: 0 })
-  near(edgeHandle({ lat: 0, lon: 179.5 }, oneDegree), { lat: 0, lon: -179.5 })
-  assert.equal(handleBearing({ lat: 0, lon: 0 }, { lat: 1, lon: 0 }), 0)
-  assert.equal(handleBearing({ lat: 0, lon: 0 }, { lat: 0, lon: -1 }), 270)
-  assert.equal(handleBearing({ lat: 0, lon: 0 }, { lat: 0, lon: 0 }), 90)
+  near(destinationPoint({ lat: 0, lon: 0 }, oneDegree), { lat: 0, lon: 1 })
+  near(destinationPoint({ lat: 0, lon: 0 }, oneDegree, 0), { lat: 1, lon: 0 })
+  near(destinationPoint({ lat: 0, lon: 179.5 }, oneDegree), { lat: 0, lon: -179.5 })
+  assert.equal(bearingDegrees({ lat: 0, lon: 0 }, { lat: 1, lon: 0 }), 0)
+  assert.equal(bearingDegrees({ lat: 0, lon: 0 }, { lat: 0, lon: -1 }), 270)
+  assert.equal(bearingDegrees({ lat: 0, lon: 0 }, { lat: 0, lon: 0 }), 90)
 })
 
 test('picking a circle center fills a 100 m radius only when the radius is not valid', () => {

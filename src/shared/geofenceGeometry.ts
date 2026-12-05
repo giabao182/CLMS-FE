@@ -34,17 +34,19 @@ export function distanceMeters(from: Coordinates, to: Coordinates) {
   return 2 * earthRadiusMeters * Math.asin(Math.min(1, Math.sqrt(chord)))
 }
 
-export function handleBearing(center: Coordinates, point: Coordinates) {
+export const eastBearing = 90
+
+export function bearingDegrees(center: Coordinates, point: Coordinates) {
   const deltaLon = (point.lon - center.lon) * radians
   const y = Math.sin(deltaLon) * Math.cos(point.lat * radians)
   const x = Math.cos(center.lat * radians) * Math.sin(point.lat * radians)
     - Math.sin(center.lat * radians) * Math.cos(point.lat * radians) * Math.cos(deltaLon)
-  if (Math.hypot(x, y) < 1e-15) return 90
+  if (Math.hypot(x, y) < 1e-15) return eastBearing
   return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360
 }
 
-export const edgeHandle = (center: Coordinates, radiusMeters: number, bearingDegrees = 90) =>
-  destination(center, radiusMeters, bearingDegrees * radians)
+export const destinationPoint = (center: Coordinates, meters: number, bearing = eastBearing) =>
+  destination(center, meters, bearing * radians)
 
 export const geofenceBoundary = (geofence: Geofence) =>
   geofence.type === 'CIRCLE' ? circleBoundary(geofence.center, geofence.radiusMeters) : [...geofence.points]

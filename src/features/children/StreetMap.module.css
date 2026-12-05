@@ -51,6 +51,7 @@
 .handle { display: grid; place-items: center; }
 .centerHandle { cursor: move; }
 .edgeHandle { cursor: grab; }
+.mapCanvas[aria-disabled] .handle { cursor: not-allowed; }
 .handle span {
   width: var(--map-handle-size);
   height: var(--map-handle-size);
