@@ -9,6 +9,7 @@ import { Checkbox } from '../../components/ui/Checkbox'
 import { Notice } from '../../components/ui/Notice'
 import styles from './AccountForm.module.css'
 import { emailError } from './emailValidation'
+import { SecondFactorStep } from './SecondFactorStep'
 
 export function AccountForm({ register = false }: { register?: boolean }) {
   const [email, setEmail] = useState('')
@@ -18,6 +19,7 @@ export function AccountForm({ register = false }: { register?: boolean }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [createdEmail, setCreatedEmail] = useState('')
+  const [secondFactor, setSecondFactor] = useState(false)
   const controller = useRef<AbortController | null>(null)
   const resultHeading = useRef<HTMLHeadingElement>(null)
   const session = useSession()
@@ -51,7 +53,14 @@ export function AccountForm({ register = false }: { register?: boolean }) {
           setConfirmation('')
         }
       } else {
-        await api.login(email, password, active.signal)
+        const result = await api.login(email, password, active.signal)
+        if ('secondFactorRequired' in result) {
+          if (!active.signal.aborted) {
+            setPassword('')
+            setSecondFactor(true)
+          }
+          return
+        }
         signedIn = true
         await session.establish()
         if (!active.signal.aborted) navigate('/dashboard', { replace: true })
@@ -74,7 +83,7 @@ export function AccountForm({ register = false }: { register?: boolean }) {
   return <>
     <PageHeader title={register ? 'Sign up' : 'Sign in'} description={register ? 'Create your parent account.' : 'Access your parent workspace.'} />
     {location.state?.signInRequired && !createdEmail && <Notice tone="info" role="status">Please sign in to continue. Your session may have expired.</Notice>}
-    {createdEmail ? <Notice tone="success" role="status">
+    {secondFactor ? <SecondFactorStep onBack={() => { setSecondFactor(false); setError('') }} /> : createdEmail ? <Notice tone="success" role="status">
       <h2 ref={resultHeading} tabIndex={-1} className={styles.result}>Account created</h2>
       <p>Sign in with {createdEmail}.</p>
       <Link to="/login">Sign in</Link>
