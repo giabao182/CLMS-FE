@@ -5,7 +5,7 @@ import { CircleMarker, MapContainer, Polygon, Polyline, TileLayer, Tooltip, useM
 import { Button } from '../../components/ui/Button'
 import type { Coordinates } from '../../shared/api/types'
 import { wrapLongitude } from '../../shared/geofenceGeometry'
-import { initialView, mapPath, markerLabel, tileSettings, type MapView } from '../../shared/streetMapView'
+import { centerTarget, initialView, mapPath, markerLabel, tileSettings, type MapView } from '../../shared/streetMapView'
 import type { DraftOverlay } from '../geofences/geofenceDraft'
 import styles from './ChildProfilePage.module.css'
 
@@ -105,6 +105,9 @@ export function StreetMap({ location, fresh, ready, savedArea = null, draft = nu
       <p className="muted" aria-live="polite">{centerText}</p>
     </>}
     <div className={styles.actions}>
+      <Button variant="secondary" disabled={!location} onClick={() => {
+        if (map && location) showView(map, centerTarget(location, map.getZoom()))
+      }}>Center on latest location</Button>
       <Button variant="secondary" disabled={!draft}
         onClick={() => draft && fit(draft.area.length ? draft.area : draft.markers.map(({ point }) => point))}>
         Fit draft

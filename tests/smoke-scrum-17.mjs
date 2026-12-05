@@ -7,7 +7,7 @@ import { withDemoBrowser } from './demo-browser.mjs'
 const deviceId = randomUUID()
 const thingId = randomUUID()
 const token = randomBytes(32).toString('base64url')
-const stages = ['tiles', 'states']
+const stages = ['tiles', 'states', 'center']
 const reached = (stage) => stages.indexOf(through) >= stages.indexOf(stage)
 const pause = (ms) => new Promise((done) => setTimeout(done, ms))
 const mapSelector = '[aria-label^="Street map"]'
@@ -15,7 +15,7 @@ const markerSelector = `${mapSelector} [aria-label$="location marker"]`
 const through = process.argv[2] ?? stages.at(-1)
 assert(stages.includes(through))
 
-await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wait, go, onPage, fill, click, waitText, tiles }) => {
+await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wait, go, onPage, fill, click, waitText, send, tiles }) => {
   const emailA = `parent-a-${randomUUID()}@example.test`
   const emailB = `parent-b-${randomUUID()}@example.test`
   const password = 'Fictitious-demo-password-123'
@@ -85,6 +85,8 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   await wait(`Boolean(document.querySelector(${JSON.stringify(mapSelector)}))`, 'street map')
   assert.equal(await mapLabel(), 'Street map')
   assert.equal(await readMarker(), null, 'No marker before the first accepted report')
+  const centerDisabled = () => evaluate(`[...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Center on latest location')?.disabled`)
+  assert.equal(await centerDisabled(), true, 'Centering is unavailable before the first report')
   assert.equal(await evaluate(`(() => {
     const map = document.querySelector(${JSON.stringify(mapSelector)}).getBoundingClientRect()
     const link = document.querySelector(${JSON.stringify(mapSelector)} + ' .leaflet-control-attribution a[href="https://www.openstreetmap.org/copyright"]')
@@ -127,4 +129,50 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
     assert(!/no-cache/i.test(`${names['cache-control'] ?? ''} ${names.pragma ?? ''}`), 'Tile requests do not bypass caches')
   }
   console.log('PASS last known: expiry keeps the marker and timestamp under Last known location, and tiles follow the OpenStreetMap policy.')
+  if (!reached('center')) return
+
+  const mapBox = () => evaluate(`(() => {
+    const box = document.querySelector(${JSON.stringify(mapSelector)}).getBoundingClientRect()
+    return { x: box.x, y: box.y, width: box.width, height: box.height }
+  })()`)
+  const press = async (key, code, keyCode) => {
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: keyCode })
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode })
+  }
+  const zoomsRequested = (from) => tiles.requests.slice(from).map(({ url }) => Number(url.split('/')[3]))
+  assert.equal(await centerDisabled(), false)
+  await evaluate(`document.querySelector(${JSON.stringify(mapSelector)}).scrollIntoView({ block: 'center' })`)
+  for (let step = 0; step < 3; step++) {
+    await evaluate(`document.querySelector(${JSON.stringify(mapSelector)} + ' .leaflet-control-zoom-out').click()`)
+    await pause(400)
+  }
+  await evaluate(`document.querySelector(${JSON.stringify(mapSelector)}).focus()`)
+  for (let step = 0; step < 2; step++) await press('ArrowRight', 'ArrowRight', 39)
+  await pause(400)
+  const box = await mapBox()
+  const offCenter = await readMarker()
+  assert(Math.abs(offCenter.x - box.width / 2) > 40, 'Panning moves the marker away from the center')
+  const before = tiles.requests.length
+  await click('Center on latest location')
+  await wait(`(() => {
+    const map = document.querySelector(${JSON.stringify(mapSelector)}).getBoundingClientRect()
+    const marker = document.querySelector(${JSON.stringify(markerSelector)}).getBoundingClientRect()
+    return Math.abs(marker.x + marker.width / 2 - map.x - map.width / 2) <= 2 && Math.abs(marker.y + marker.height / 2 - map.y - map.height / 2) <= 2
+  })()`, 'the latest position at the map center')
+  await pause(500)
+  assert(zoomsRequested(before).length > 0 && zoomsRequested(before).every((zoom) => zoom === 16), 'Centering zooms in to street level')
+  const centered = await readMarker()
+
+  await reportGps(10.7708, 106.6608)
+  await waitText('10.7708, 106.6608')
+  await wait(`document.querySelector(${JSON.stringify(mapSelector)})?.getAttribute('aria-label') === 'Street map, current location'`, 'fresh again')
+  await pause(300)
+  const moved = await readMarker()
+  assert(moved.x > centered.x && moved.y < centered.y, 'A newer report moves the marker without moving the map')
+  const tilesBeforeWheel = tiles.requests.length
+  await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: box.x + box.width / 2, y: box.y + box.height / 2, deltaX: 0, deltaY: -600 })
+  await pause(600)
+  assert.deepEqual(await readMarker(), moved, 'The mouse wheel leaves the map zoom unchanged')
+  assert.equal(tiles.requests.length, tilesBeforeWheel, 'The mouse wheel loads no new zoom level')
+  console.log('PASS center: centering returns to the latest position at street zoom, and reports and the mouse wheel leave the view alone.')
 }, { CLMS_ARDUINO_WEBHOOK_TOKEN: token, CLMS_ARDUINO_WEBHOOK_DEVICE_ID: deviceId })
