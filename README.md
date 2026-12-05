@@ -25,7 +25,9 @@ On the same profile, save a circle or a four-point geofence by picking points on
 
 While a child is outside the allowed area, an alert bar under the top bar names the child and gives the position and Cloud update time that opened the out-of-area alert, on every signed-in page. Elsewhere it reads `/notifications/alerts` every two seconds and links to the profile; on that child's profile it follows the page's status. It stays the same for one outside episode, clears when the child is back inside, and is hidden whenever the result shows **Unknown** or a refresh fails.
 
-The **Browser notifications** card on the children overview turns on notifications for the current browser. The browser asks for permission only after the click. `public/sw.js` shows each out-of-area alert as a notification that stays until closed and opens the child profile. Signing out turns them off for that browser. The backend needs the push keys described in the parent repository's [SCRUM-22 spec](https://github.com/DuyTuong101/clms-child-location-monitoring-system/blob/main/docs/specs/scrum-22-push-alerts.md); without them the card says notifications are unavailable.
+The **Browser notifications** card on the children overview turns on notifications for the current browser. The browser asks for permission only after the click. `public/sw.js` shows each out-of-area alert as a notification that stays until closed and opens the child profile. The same notifications warn when a monitored child's location updates stop. Signing out turns them off for that browser. The backend needs the push keys described in the parent repository's [SCRUM-22 spec](https://github.com/DuyTuong101/clms-child-location-monitoring-system/blob/main/docs/specs/scrum-22-push-alerts.md); without them the card says notifications are unavailable.
+
+When the backend's watchdog finds that a monitored child's location updates have stopped, the child profile shows a **Location updates stopped** warning with the last update and start times, apart from the alert bar. It clears when a fresh location arrives or monitoring is turned off. See the parent repository's [SCRUM-23 spec](https://github.com/DuyTuong101/clms-child-location-monitoring-system/blob/main/docs/specs/scrum-23-gps-loss-warnings.md).
 
 ```powershell
 npm run lint
@@ -42,9 +44,10 @@ node tests/smoke-scrum-19.mjs
 node tests/smoke-scrum-20.mjs
 node tests/smoke-scrum-21.mjs
 node tests/smoke-scrum-22.mjs
+node tests/smoke-scrum-23.mjs
 ```
 
-`build` typechecks the app and writes `dist/`. The browser smoke tests require a compiled backend and Chrome. Set `CLMS_TEST_CHROME` if Chrome is installed elsewhere. Each suite starts isolated loopback processes and uses a temporary SQLite database. The SCRUM-14 to SCRUM-18 suites send controlled reports through the existing Arduino webhook. Headless Chrome serves a blank tile for every OpenStreetMap request, so the suites never contact the tile servers. A deployed build needs same-origin API forwarding and an SPA fallback for UI routes.
+`build` typechecks the app and writes `dist/`. The browser smoke tests require a compiled backend and Chrome. Set `CLMS_TEST_CHROME` if Chrome is installed elsewhere. Each suite starts isolated loopback processes and uses a temporary SQLite database. The SCRUM-14 to SCRUM-18 suites send controlled reports through the existing Arduino webhook. The SCRUM-23 suite also starts the compiled watchdog. Headless Chrome serves a blank tile for every OpenStreetMap request, so the suites never contact the tile servers. A deployed build needs same-origin API forwarding and an SPA fallback for UI routes.
 
 ## Demo 1 routes
 

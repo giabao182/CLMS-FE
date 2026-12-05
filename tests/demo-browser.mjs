@@ -27,7 +27,7 @@ function blankTile() {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', header),
     chunk('IDAT', deflateSync(Buffer.concat(Array.from({ length: 256 }, () => row)))), chunk('IEND', Buffer.alloc(0))])
 }
-export async function withDemoBrowser(run, backendEnv = {}) {
+export async function withDemoBrowser(run, backendEnv = {}, { watchdog = false } = {}) {
   const backend = process.env.CLMS_TEST_BACKEND_DIR && resolve(process.env.CLMS_TEST_BACKEND_DIR)
   const chrome = process.env.CLMS_TEST_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
   assert(backend && existsSync(join(backend, 'dist/main.js')), 'Set CLMS_TEST_BACKEND_DIR to the compiled backend.')
@@ -81,9 +81,14 @@ export async function withDemoBrowser(run, backendEnv = {}) {
     const origin = `http://localhost:${webPort}`
     const env = { ...process.env, ...backendEnv, PORT: String(apiPort), CLMS_DB_PATH: databasePath, CLMS_API_TARGET: apiOrigin }
     start(process.execPath, [join(backend, 'dist/main.js')], env)
+    if (watchdog) start(process.execPath, [join(backend, 'dist/watchdog/main.js')], env)
     start(process.execPath, [join(root, 'node_modules/vite/bin/vite.js'), '--host', 'localhost', '--port', String(webPort), '--strictPort'], env)
     await until(async () => {
-      try { return (await fetch(`${apiOrigin}/health`)).ok && (await fetch(origin)).ok } catch { return false }
+      try {
+        const health = await fetch(`${apiOrigin}/health`)
+        if (!health.ok || (watchdog && (await health.json()).watchdog !== 'running')) return false
+        return (await fetch(origin)).ok
+      } catch { return false }
     }, 'local backend and frontend')
 
     start(chrome, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-extensions',

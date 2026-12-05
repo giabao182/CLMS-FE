@@ -7,10 +7,10 @@ function formatTimestamp(value) {
   return Number.isFinite(date.getTime()) ? `${timestampFormat.format(date)} (GMT+7)` : 'Unavailable timestamp'
 }
 
-function readAlert(event) {
+function readMessage(event) {
   try {
-    const alert = event.data?.json()
-    return alert && typeof alert.childId === 'string' && typeof alert.childName === 'string' ? alert : null
+    const message = event.data?.json()
+    return message && typeof message.childId === 'string' && typeof message.childName === 'string' ? message : null
   } catch {
     return null
   }
@@ -19,16 +19,32 @@ function readAlert(event) {
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
 
+function outOfAreaNotification(alert) {
+  return {
+    title: alert ? `${alert.childName} is outside the allowed area` : 'A child is outside the allowed area',
+    body: alert
+      ? `Location when the alert started: ${alert.lat}, ${alert.lon}\nReported ${formatTimestamp(alert.updatedAt)}`
+      : 'Open CLMS to see the alert.',
+    tag: alert?.alertId ?? 'out-of-area-alert',
+  }
+}
+
+function interruptionNotification(warning) {
+  const lastUpdate = warning.lastUpdatedAt ? `Last update ${formatTimestamp(warning.lastUpdatedAt)}.` : 'No location has been received.'
+  return {
+    title: `Location updates stopped for ${warning.childName}`,
+    body: `${lastUpdate} CLMS cannot tell where ${warning.childName} is now.`,
+    tag: warning.warningId,
+  }
+}
+
 self.addEventListener('push', (event) => {
-  const alert = readAlert(event)
-  const title = alert ? `${alert.childName} is outside the allowed area` : 'A child is outside the allowed area'
-  const body = alert
-    ? `Location when the alert started: ${alert.lat}, ${alert.lon}\nReported ${formatTimestamp(alert.updatedAt)}`
-    : 'Open CLMS to see the alert.'
-  const url = alert ? `/dashboard/children/${encodeURIComponent(alert.childId)}` : '/dashboard'
+  const message = readMessage(event)
+  const { title, body, tag } = message?.kind === 'GPS_LOSS' ? interruptionNotification(message) : outOfAreaNotification(message)
+  const url = message ? `/dashboard/children/${encodeURIComponent(message.childId)}` : '/dashboard'
   event.waitUntil(self.registration.showNotification(title, {
     body,
-    tag: alert?.alertId ?? 'out-of-area-alert',
+    tag,
     requireInteraction: true,
     data: { url },
   }))

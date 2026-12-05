@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { Card } from '../../components/ui/Card'
 import { Notice } from '../../components/ui/Notice'
 import { api, ApiError } from '../../shared/api/client'
-import type { ActiveAlert, Coordinates, Geofence, GeofenceSnapshot } from '../../shared/api/types'
+import type { ActiveAlert, Coordinates, Geofence, GeofenceSnapshot, MonitoringWarning } from '../../shared/api/types'
 import { geofenceBoundary } from '../../shared/geofenceGeometry'
 import { GeofenceEditor } from '../geofences/GeofenceEditor'
 import { draftFromGeofence, draftOverlay, dragCircleCenter, dragCircleEdge, parseDraft, pickDraftPoint, type GeofenceDraft } from '../geofences/geofenceDraft'
@@ -25,8 +25,20 @@ interface EditorState {
 const editorFor = (geofence: Geofence | null, revision = 0): EditorState =>
   ({ savedKey: JSON.stringify(geofence), draft: draftFromGeofence(geofence), dirty: false, revision })
 
-export function ChildMonitoring({ childId, paired, setup, onUnavailable, onAlertChange }: {
+function MonitoringWarningNotice({ warning, childName }: { warning: MonitoringWarning; childName: string }) {
+  return <Notice tone="warning" role="alert" aria-label="Location updates stopped" title="Location updates stopped">
+    <p>
+      {warning.lastUpdatedAt
+        ? <>Last update <time dateTime={warning.lastUpdatedAt}>{formatTimestamp(warning.lastUpdatedAt)}</time>.</>
+        : 'No location has been received.'} CLMS cannot tell where {childName} is now.
+    </p>
+    <p className="muted">Warning started <time dateTime={warning.startedAt}>{formatTimestamp(warning.startedAt)}</time></p>
+  </Notice>
+}
+
+export function ChildMonitoring({ childId, childName, paired, setup, onUnavailable, onAlertChange }: {
   childId: string
+  childName: string
   paired: boolean
   setup: ReactNode
   onUnavailable: () => void
@@ -56,7 +68,7 @@ export function ChildMonitoring({ childId, paired, setup, onUnavailable, onAlert
   }, [])
 
   const { location, fresh } = locationFeed
-  const { result: displayedResult, alert } = monitoringView({ snapshot, refreshFailed: geofenceFeed.failed, fresh })
+  const { result: displayedResult, alert, warning } = monitoringView({ snapshot, refreshFailed: geofenceFeed.failed, fresh })
   useLayoutEffect(() => onAlertChange(alert), [alert, onAlertChange])
   useLayoutEffect(() => () => onAlertChange(null), [onAlertChange])
 
@@ -145,6 +157,7 @@ export function ChildMonitoring({ childId, paired, setup, onUnavailable, onAlert
     <Card className={styles.status}>
       <section aria-labelledby={statusHeading} className={styles.region}>
         <h2 id={statusHeading}>Status</h2>
+        {warning && <MonitoringWarningNotice warning={warning} childName={childName} />}
         {snapshot ? <MonitoringControl enabled={snapshot.monitoringEnabled} result={displayedResult} hasGeofence={Boolean(saved)}
           busy={writing} failed={geofenceFeed.failed} error={monitoringError} onToggle={() => void toggleMonitoring()}>
           {locationDetails}
