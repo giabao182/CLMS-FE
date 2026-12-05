@@ -25,6 +25,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         refresh: controller.refresh,
         establish: controller.establish,
         syncChild: controller.syncChild,
+        addChild: controller.addChild,
         signOut: controller.signOut,
       }}
     >

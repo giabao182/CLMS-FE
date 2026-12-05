@@ -5,7 +5,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { Card } from '../../components/ui/Card'
 import { Button, ButtonLink } from '../../components/ui/Button'
 import { Notice } from '../../components/ui/Notice'
-import { childProfilePath } from '../../app/navigation'
+import { addChildPath, childProfilePath } from '../../app/navigation'
 import styles from './DashboardPage.module.css'
 
 export function DashboardPage() {
@@ -23,9 +23,13 @@ export function DashboardPage() {
   }
   return <>
     <PageHeader title="Children overview" description="Open a child profile to pair a device and view its reported location."
-        action={<Button variant="secondary" disabled={busy} onClick={() => void refresh()}>{busy ? 'Refreshing…' : 'Refresh profiles'}</Button>} />
+        action={<div className={styles.actions}>
+          <ButtonLink to={addChildPath}>Add child</ButtonLink>
+          <Button variant="secondary" disabled={busy} onClick={() => void refresh()}>{busy ? 'Refreshing…' : 'Refresh profiles'}</Button>
+        </div>} />
     {error && <Notice tone="danger" role="alert" className={styles.notice}>{error}</Notice>}
-    {session.children.length === 0 ? <Card><h2>No child profiles</h2><p>Your account has no child profiles yet.</p></Card>
+    {session.children.length === 0 ? <Card className={styles.empty}><h2>No child profiles</h2><p>Your account has no child profiles yet.</p>
+        <ButtonLink to={addChildPath}>Add child</ButtonLink></Card>
       : <section aria-label="Your children" className={styles.grid}>{session.children.map((child) => <Card key={child.id} className={styles.child}>
         <h2 className={styles.profileName}>{child.displayName}</h2>
         <ButtonLink to={childProfilePath(child.id)}>Open profile</ButtonLink>

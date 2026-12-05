@@ -7,6 +7,7 @@ export interface Session {
   refresh: () => Promise<void>
   establish: () => Promise<void>
   syncChild: (profile: ChildProfile) => void
+  addChild: (profile: ChildProfile) => Promise<void>
   signOut: () => Promise<void>
 }
 export const SessionContext = createContext<Session | null>(null)

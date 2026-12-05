@@ -4,7 +4,7 @@ import { join, relative, sep } from 'node:path'
 import { test } from 'node:test'
 import { api, ApiError } from '../src/shared/api/client.ts'
 import { createSessionController } from '../src/shared/sessionController.ts'
-import { childProfilePath, pageTitle } from '../src/app/navigation.ts'
+import { addChildPath, childProfilePath, pageTitle } from '../src/app/navigation.ts'
 import { bearingDegrees, destinationPoint, geofenceBoundary } from '../src/shared/geofenceGeometry.ts'
 import { centerTarget, initialView, mapPath, mapPoint, markerLabel, tileSettings } from '../src/shared/streetMapView.ts'
 import { draftFromGeofence, draftOverlay, dragCircleCenter, dragCircleEdge, parseDraft, pickDraftPoint } from '../src/features/geofences/geofenceDraft.ts'
@@ -299,6 +299,53 @@ test('a four-point draft fills the selected point from the map and leaves geomet
   const reloaded = draftFromGeofence(saved)
   assert.deepEqual(parseDraft(reloaded).geofence, saved)
   assert.equal(parseDraft({ ...reloaded, type: 'CIRCLE' }).geofence, undefined)
+})
+
+test('the add child page has its own route and title ahead of child profiles', () => {
+  assert.equal(addChildPath, '/dashboard/children/new')
+  assert.equal(pageTitle('/dashboard/children/new'), 'Add child')
+  assert.equal(pageTitle('/dashboard/children/news'), 'Child profile')
+})
+
+test('creating a child posts only the display name to the children collection', async () => {
+  const originalFetch = globalThis.fetch
+  const requests = []
+  const created = { id: 'c', displayName: 'Minh Anh' }
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, ...options })
+    return Response.json(created, { status: 201 })
+  }
+  try {
+    assert.deepEqual(await api.createChild('Minh Anh'), created)
+    assert.deepEqual(requests.map(({ url, method, credentials, cache }) => ({ url, method, credentials, cache })), [
+      { url: '/children', method: 'POST', credentials: 'same-origin', cache: 'no-store' },
+    ])
+    assert.deepEqual(JSON.parse(requests[0].body), { displayName: 'Minh Anh' })
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('a created child joins the session list at once and then follows the server order', async () => {
+  const created = { id: 'c', displayName: 'An' }
+  const reload = deferred()
+  const replies = [Promise.resolve([childA]), reload.promise]
+  const session = createSessionController({ loadChildren: () => replies.shift() })
+  await session.establish()
+  const adding = session.addChild(created)
+  assert.deepEqual(session.getSnapshot(), { phase: 'authenticated', children: [childA, created] })
+  reload.resolve([created, childA])
+  await adding
+  assert.deepEqual(session.getSnapshot(), { phase: 'authenticated', children: [created, childA] })
+})
+
+test('a created child stays listed when the reload fails', async () => {
+  const created = { id: 'c', displayName: 'An' }
+  const replies = [Promise.resolve([childA]), Promise.reject(new ApiError(500))]
+  const session = createSessionController({ loadChildren: () => replies.shift() })
+  await session.establish()
+  await session.addChild(created)
+  assert.deepEqual(session.getSnapshot(), { phase: 'authenticated', children: [childA, created] })
 })
 
 test('signing in as a new parent clears the previous profiles when the new session cannot be verified', async () => {
