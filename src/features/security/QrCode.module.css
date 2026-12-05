@@ -1,0 +1,9 @@
+.qr {
+  width: 100%;
+  max-width: var(--qr-size);
+  aspect-ratio: 1;
+  background: var(--color-surface);
+  fill: var(--color-text);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+}

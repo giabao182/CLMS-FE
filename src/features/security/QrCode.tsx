@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { qrModules } from './qrModules'
-import styles from './TwoStepCard.module.css'
+import styles from './QrCode.module.css'
 
 const quietZone = 4
 
