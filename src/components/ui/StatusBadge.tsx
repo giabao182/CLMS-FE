@@ -6,8 +6,8 @@ type StatusBadgeProps =
   | { kind: 'monitoring'; status: MonitoringStatus }
 
 const locationStates = {
-  INSIDE: { label: 'Inside zone', icon: CircleCheck, tone: 'success' },
-  OUTSIDE: { label: 'Outside zone', icon: TriangleAlert, tone: 'danger' },
+  INSIDE: { label: 'Inside allowed area', icon: CircleCheck, tone: 'success' },
+  OUTSIDE: { label: 'Outside allowed area', icon: TriangleAlert, tone: 'danger' },
   UNKNOWN: { label: 'Unknown', icon: CircleHelp, tone: 'warning' },
 }
 const monitoringStates = {

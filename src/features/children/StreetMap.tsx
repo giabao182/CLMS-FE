@@ -56,7 +56,7 @@ export function StreetMap({ location, fresh, ready, savedArea = null, draft = nu
   const [centerText, setCenterText] = useState('')
   const framed = useRef(false)
   const label = markerLabel(fresh)
-  const contents = [savedArea && 'saved geofence', draft && 'draft geofence'].filter(Boolean).join(' and ')
+  const contents = [savedArea && 'saved allowed area', draft && 'draft allowed area'].filter(Boolean).join(' and ')
   const mapLabel = `Street map${location ? `, ${label.toLowerCase()}` : ''}${contents ? `, showing the ${contents}` : ''}`
   const reference = (savedArea?.[0] ?? location ?? draft?.markers[0]?.point)?.lon
   const framingPoints = [...(savedArea ?? []), ...(location ? [location] : [])]
@@ -85,7 +85,7 @@ export function StreetMap({ location, fresh, ready, savedArea = null, draft = nu
   const frame = (points: Coordinates[]) => map && showView(map, initialView(points, reference))
   const draftPath = draft ? mapPath(draft.area, reference).map(toLatLng) : []
   const draftProps = {
-    eventHandlers: labelled('Draft geofence'),
+    eventHandlers: labelled('Draft allowed area'),
     pathOptions: { className: styles.draftArea, dashArray: '6 4', interactive: false },
   }
 
@@ -94,7 +94,7 @@ export function StreetMap({ location, fresh, ready, savedArea = null, draft = nu
       <MapContainer ref={setMap} className={styles.mapCanvas} center={[0, 0]} zoom={2} maxZoom={tiles.maxZoom}
         scrollWheelZoom={false} worldCopyJump={false}>
         <TileLayer url={tiles.url} attribution={tiles.attribution} maxZoom={tiles.maxZoom} />
-        {savedArea && <Polygon positions={mapPath(savedArea, reference).map(toLatLng)} eventHandlers={labelled('Saved geofence')}
+        {savedArea && <Polygon positions={mapPath(savedArea, reference).map(toLatLng)} eventHandlers={labelled('Saved allowed area')}
           pathOptions={{ className: styles.savedArea, interactive: false }} />}
         {draftPath.length > 1 && (draft?.closed
           ? <Polygon key="closed" positions={draftPath} {...draftProps} />
@@ -111,7 +111,7 @@ export function StreetMap({ location, fresh, ready, savedArea = null, draft = nu
     </div>
     {onPick && <>
       <p id={instructions} className="muted">
-        Click the map to set the selected geofence point, or focus the map, move it with the arrow keys, and press Enter to set the point under the center crosshair.
+        Click the map to set the selected point of the allowed area, or focus the map, move it with the arrow keys, and press Enter to set the point under the center crosshair.
       </p>
       <p className="muted" aria-live="polite">{centerText}</p>
     </>}
@@ -124,7 +124,7 @@ export function StreetMap({ location, fresh, ready, savedArea = null, draft = nu
         Fit draft
       </Button>
       <Button variant="secondary" disabled={framingPoints.length === 0} onClick={() => frame(framingPoints)}>
-        Fit location and geofence
+        Fit location and allowed area
       </Button>
       <Button variant="secondary" onClick={() => map && showView(map, initialView([]))}>Show world view</Button>
     </div>

@@ -82,7 +82,8 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   if (through === 'pairing') await evaluate('document.querySelector("input[name=confirmPairing]").click()')
   await click('Pair device')
   await waitText('Device paired.')
-  await waitText(deviceId)
+  await waitText('Paired at')
+  assert.equal(await evaluate(`[${JSON.stringify(deviceId)}, ${JSON.stringify(thingId)}].some((id) => document.body.innerText.includes(id))`), false)
 
   if (through !== 'pairing') {
     await evaluate(`(() => {
@@ -98,8 +99,8 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   }
   await send('Page.reload')
   await onPage(profilePath)
-  await waitText(thingId)
   await waitText('Paired at')
+  assert.equal(await evaluate(`[${JSON.stringify(deviceId)}, ${JSON.stringify(thingId)}].some((id) => document.body.innerText.includes(id))`), false)
   console.log('PASS pairing: redeem a prepared device code and show the saved pairing after reload.')
 
   if (through === 'pairing') return

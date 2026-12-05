@@ -26,7 +26,7 @@ export function MonitoringControl({ enabled, result, hasGeofence, busy, failed, 
         <StatusBadge kind="monitoring" status={enabled ? 'ON' : 'OFF'} />
         {enabled && result && <StatusBadge kind="location" status={result} />}
       </div>
-      {enabled && result === 'UNKNOWN' && <p className="muted">CLMS has no usable current position for this geofence.</p>}
+      {enabled && result === 'UNKNOWN' && <p className="muted">CLMS cannot confirm where your child is right now.</p>}
       {failed && <p role="alert">Monitoring status could not be refreshed. Retrying…</p>}
       <div className={styles.actions}>
         <Button variant={enabled ? 'secondary' : 'primary'} disabled={busy || blocked} onClick={onToggle}

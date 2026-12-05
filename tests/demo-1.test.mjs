@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { readdir, readFile } from 'node:fs/promises'
+import { join, relative } from 'node:path'
 import { test } from 'node:test'
 import { api, ApiError } from '../src/shared/api/client.ts'
 import { createSessionController } from '../src/shared/sessionController.ts'
@@ -6,6 +8,7 @@ import { childProfilePath, pageTitle } from '../src/app/navigation.ts'
 import { geofenceBoundary } from '../src/shared/geofenceGeometry.ts'
 import { centerTarget, initialView, mapPath, mapPoint, markerLabel, tileSettings } from '../src/shared/streetMapView.ts'
 import { draftFromGeofence, draftOverlay, parseDraft, pickDraftPoint } from '../src/features/geofences/geofenceDraft.ts'
+import { excludedIn } from './parent-facing.mjs'
 import { monitoringFailureText, rejectedGeofence, saveFailureText } from '../src/features/geofences/geofenceMessages.ts'
 
 const childA = { id: 'a', displayName: 'Demo Child A' }
@@ -125,9 +128,9 @@ test('the parent API discards a geofence snapshot for a different child and expl
   } finally {
     globalThis.fetch = originalFetch
   }
-  assert.equal(monitoringFailureText(new ApiError(409)), 'Save a geofence before turning monitoring on.')
+  assert.equal(monitoringFailureText(new ApiError(409)), 'Save an allowed area before turning monitoring on.')
   assert.equal(saveFailureText(new ApiError(400)), rejectedGeofence)
-  assert.equal(saveFailureText(new ApiError(409)), 'The server could not complete the request. Please try again.')
+  assert.equal(saveFailureText(new ApiError(409)), 'Something went wrong. Please try again.')
 })
 
 test('the parent API keeps an out-of-area alert for the requested child and discards one for another child', async () => {
@@ -311,4 +314,22 @@ test('a protected 401 expires the session while wrong sign-in credentials stay i
     globalThis.fetch = originalFetch
     globalThis.window = originalWindow
   }
+})
+
+test('the website source carries no developer details', async () => {
+  const root = join(import.meta.dirname, '..')
+  const entries = await readdir(join(root, 'src'), { recursive: true, withFileTypes: true })
+  const files = [join(root, 'index.html'), ...entries.filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name))
+    .map((entry) => join(entry.parentPath, entry.name))]
+  const findings = []
+  for (const file of files) {
+    const lines = (await readFile(file, 'utf8')).split('\n')
+    lines.forEach((line, index) => {
+      if (/^\s*import\b/.test(line)) return
+      for (const detail of excludedIn(line, { source: true })) {
+        findings.push(`${relative(root, file).replaceAll('\\', '/')}:${index + 1} ${detail}`)
+      }
+    })
+  }
+  assert.deepEqual(findings, [])
 })

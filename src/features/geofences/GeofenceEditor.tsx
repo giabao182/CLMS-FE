@@ -10,7 +10,7 @@ function describe(geofence: Geofence) {
   if (geofence.type === 'CIRCLE') {
     return `Circle centered at ${geofence.center.lat}, ${geofence.center.lon} with a ${geofence.radiusMeters} m radius.`
   }
-  return `Four-point geofence: ${geofence.points.map(({ lat, lon }) => `${lat}, ${lon}`).join(' → ')}.`
+  return `Four-point area: ${geofence.points.map(({ lat, lon }) => `${lat}, ${lon}`).join(' → ')}.`
 }
 
 function CoordinateInputs({ label, name, fields, disabled, onChange }: {
@@ -49,16 +49,16 @@ export function GeofenceEditor({ saved, draft, dirty, busy, error, notice, onCha
 
   return <Card>
     <section aria-labelledby={heading}>
-      <h2 id={heading}>{saved ? 'Edit geofence' : 'Create geofence'}</h2>
-      <p>{saved ? describe(saved) : 'No geofence saved.'}</p>
-      <p className="muted">Saving replaces the saved geofence. Positions on the boundary count as inside.</p>
+      <h2 id={heading}>{saved ? 'Edit allowed area' : 'Create allowed area'}</h2>
+      <p>{saved ? describe(saved) : 'No allowed area saved.'}</p>
+      <p className="muted">Saving replaces the saved allowed area. Positions on the boundary count as inside.</p>
       <form className={styles.form} noValidate aria-busy={busy} onSubmit={submit}>
         <div className="field">
           <label htmlFor={shapeId}>Shape</label>
           <select id={shapeId} name="geofenceShape" className="input" value={draft.type} disabled={busy}
             onChange={(event) => onChange({ ...draft, type: event.target.value as GeofenceShape })}>
             <option value="CIRCLE">Circle</option>
-            <option value="POLYGON">Four-point geofence</option>
+            <option value="POLYGON">Four-point area</option>
           </select>
         </div>
         {draft.type === 'CIRCLE' ? <>
@@ -80,7 +80,7 @@ export function GeofenceEditor({ saved, draft, dirty, busy, error, notice, onCha
         </>}
         {error && <p role="alert" className="field-error">{error}</p>}
         <div className={styles.actions}>
-          <Button type="submit" disabled={busy}>Save geofence</Button>
+          <Button type="submit" disabled={busy}>Save allowed area</Button>
           <Button variant="secondary" disabled={busy || !dirty} onClick={onDiscard}>Discard changes</Button>
         </div>
         {notice && <p role="status">{notice}</p>}

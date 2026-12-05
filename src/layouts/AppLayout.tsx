@@ -46,7 +46,6 @@ export function AppLayout() {
           {error && <p role="alert" className="field-error">{error}</p>}
           <Outlet />
         </main>
-        <footer className="app-footer">CLMS · CNPMNC <span>Shared foundation / Assignment 3</span></footer>
       </div>
     </div>
   )

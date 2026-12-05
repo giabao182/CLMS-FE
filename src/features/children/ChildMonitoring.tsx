@@ -100,7 +100,7 @@ export function ChildMonitoring({ childId, paired, onUnavailable, onAlertChange 
       (failure) => setEditorError(saveFailureText(failure)))
     if (!written) return
     resetEditor(written.geofence)
-    setNotice('Geofence saved.')
+    setNotice('Allowed area saved.')
   }
 
   const toggleMonitoring = async () => {
@@ -126,14 +126,14 @@ export function ChildMonitoring({ childId, paired, onUnavailable, onAlertChange 
           <p>{location.lat}, {location.lon}</p>
           <p>Updated <time dateTime={location.updatedAt}>{formatTimestamp(location.updatedAt)}</time></p>
         </div> : <>
-          {!paired && <p>Pair a device to receive GPS updates.</p>}
+          {!paired && <p>Pair a device to see your child's location.</p>}
           {paired && !locationFeed.report && !locationFeed.failed && <p role="status">Loading location…</p>}
           {paired && locationFeed.report?.locationStatus === 'UNAVAILABLE' && <p>No location has been received.</p>}
         </>}
       </section>
     </Card>
     {!snapshot && <Card>
-      {geofenceFeed.failed ? <p role="alert">The geofence could not be loaded. Retrying…</p> : <p role="status">Loading geofence…</p>}
+      {geofenceFeed.failed ? <p role="alert">The allowed area could not be loaded. Retrying…</p> : <p role="status">Loading allowed area…</p>}
     </Card>}
     {snapshot && <>
       <MonitoringControl enabled={snapshot.monitoringEnabled} result={displayedResult} hasGeofence={Boolean(saved)}
