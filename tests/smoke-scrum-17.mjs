@@ -7,7 +7,7 @@ import { withDemoBrowser } from './demo-browser.mjs'
 const deviceId = randomUUID()
 const thingId = randomUUID()
 const token = randomBytes(32).toString('base64url')
-const stages = ['tiles', 'states', 'center']
+const stages = ['tiles', 'states', 'center', 'offline', 'layout']
 const reached = (stage) => stages.indexOf(through) >= stages.indexOf(stage)
 const pause = (ms) => new Promise((done) => setTimeout(done, ms))
 const mapSelector = '[aria-label^="Street map"]'
@@ -175,4 +175,57 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   assert.deepEqual(await readMarker(), moved, 'The mouse wheel leaves the map zoom unchanged')
   assert.equal(tiles.requests.length, tilesBeforeWheel, 'The mouse wheel loads no new zoom level')
   console.log('PASS center: centering returns to the latest position at street zoom, and reports and the mouse wheel leave the view alone.')
+  if (!reached('offline')) return
+
+  tiles.fail(true)
+  const failedFrom = tiles.requests.length
+  await send('Page.reload')
+  await onPage(profilePath)
+  const offlineTime = await reportGps(10.7712, 106.6612)
+  await waitText('10.7712, 106.6612')
+  assert(await hasTime(offlineTime))
+  await wait(`Boolean(document.querySelector(${JSON.stringify(markerSelector)}))`, 'marker without tiles')
+  assert(tiles.requests.length > failedFrom, 'The map tried to load tiles')
+  assert.equal(await evaluate(`Boolean(document.querySelector(${JSON.stringify(mapSelector)} + ' .leaflet-control-attribution a[href="https://www.openstreetmap.org/copyright"]'))`), true)
+  for (let step = 0; step < 2; step++) {
+    await evaluate(`document.querySelector(${JSON.stringify(mapSelector)} + ' .leaflet-control-zoom-out').click()`)
+    await pause(400)
+  }
+  await evaluate(`document.querySelector(${JSON.stringify(mapSelector)}).scrollIntoView({ block: 'center' })`)
+  await evaluate(`document.querySelector(${JSON.stringify(mapSelector)}).focus()`)
+  await press('ArrowLeft', 'ArrowLeft', 37)
+  await pause(400)
+  await click('Center on latest location')
+  await wait(`(() => {
+    const map = document.querySelector(${JSON.stringify(mapSelector)}).getBoundingClientRect()
+    const marker = document.querySelector(${JSON.stringify(markerSelector)}).getBoundingClientRect()
+    return Math.abs(marker.x + marker.width / 2 - map.x - map.width / 2) <= 2
+  })()`, 'centering without tiles')
+  const offlineBox = await mapBox()
+  const centerBefore = await evaluate('document.querySelector("[name=centerLon]").value')
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: offlineBox.x + offlineBox.width * 0.75, y: offlineBox.y + offlineBox.height / 2, button: 'left', clickCount: 1 })
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: offlineBox.x + offlineBox.width * 0.75, y: offlineBox.y + offlineBox.height / 2, button: 'left', clickCount: 1 })
+  await wait(`Number(document.querySelector('[name=centerLon]').value) > 106.6612 && document.querySelector('[name=centerLon]').value !== ${JSON.stringify(centerBefore)}`,
+    'a pointer pick without tiles')
+  tiles.fail(false)
+  console.log('PASS offline: without tiles the marker, attribution, coordinates, timestamp, centering, and point picking still work.')
+  if (!reached('layout')) return
+
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false })
+  await pause(500)
+  assert.deepEqual(await evaluate(`(() => {
+    const map = document.querySelector(${JSON.stringify(mapSelector)})
+    const box = map.getBoundingClientRect()
+    const attribution = map.querySelector('.leaflet-control-attribution').getBoundingClientRect()
+    window.scrollTo(0, 0)
+    window.scrollTo(0, map.offsetTop + box.height)
+    return {
+      overflow: document.documentElement.scrollWidth > innerWidth,
+      mapFits: box.width <= innerWidth && box.height < innerHeight / 2,
+      attributionInside: attribution.left >= box.left && attribution.right <= box.right && attribution.width > 0,
+      scrollsPast: scrollY > 0,
+    }
+  })()`), { overflow: false, mapFits: true, attributionInside: true, scrollsPast: true })
+  await send('Emulation.clearDeviceMetricsOverride')
+  console.log('PASS layout: at 390 px the map and its attribution fit without horizontal overflow and the page scrolls past the map.')
 }, { CLMS_ARDUINO_WEBHOOK_TOKEN: token, CLMS_ARDUINO_WEBHOOK_DEVICE_ID: deviceId })

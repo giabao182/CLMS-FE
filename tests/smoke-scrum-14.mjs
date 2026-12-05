@@ -148,9 +148,9 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   await click('Open profile')
   await onPage(profilePath)
   await waitText('No location has been received.')
-  const map = 'svg[aria-label^="Coordinate map"]'
+  const map = '[aria-label^="Street map"]'
   const marker = `${map} [aria-label$="location marker"]`
-  assert.equal(await evaluate(`Boolean(document.querySelector(${JSON.stringify(map)}))`), true)
+  await wait(`Boolean(document.querySelector(${JSON.stringify(map)}))`, 'street map')
   assert.equal(await evaluate(`Boolean(document.querySelector(${JSON.stringify(marker)}))`), false)
 
   const fixture = JSON.parse(await readFile(join(backend, 'test/fixtures/arduino-gps-webhook.json'), 'utf8'))
@@ -165,11 +165,12 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
     return updatedAt
   }
   const readMarker = () => evaluate(`(() => {
-    const marker = document.querySelector(${JSON.stringify(marker)})
-    return marker ? { x: marker.getAttribute('cx'), y: marker.getAttribute('cy') } : null
+    const marker = document.querySelector(${JSON.stringify(marker)})?.getBoundingClientRect()
+    const box = document.querySelector(${JSON.stringify(map)})?.getBoundingClientRect()
+    return marker && box ? { x: Math.round(marker.x + marker.width / 2 - box.x), y: Math.round(marker.y + marker.height / 2 - box.y) } : null
   })()`)
   const waitForPoint = async (coordinates, timestamp) => {
-    await wait(`document.querySelector(${JSON.stringify(map)})?.getAttribute('aria-label') === 'Coordinate map, current location'
+    await wait(`document.querySelector(${JSON.stringify(map)})?.getAttribute('aria-label') === 'Street map, current location'
       && [...document.querySelectorAll('time')].some(time => time.dateTime === ${JSON.stringify(timestamp)})`, 'current marker with Cloud timestamp')
     await waitText(coordinates)
   }
@@ -190,7 +191,7 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   const locationPath = `/children/${encodeURIComponent(childId)}/location`
   const readLocation = () => evaluate(`fetch(${JSON.stringify(locationPath)}).then(response => response.json())`)
   const waitForLastKnown = async (coordinates, timestamp, markerPosition) => {
-    await wait(`document.querySelector(${JSON.stringify(map)})?.getAttribute('aria-label') === 'Coordinate map, last known location'`,
+    await wait(`document.querySelector(${JSON.stringify(map)})?.getAttribute('aria-label') === 'Street map, last known location'`,
       'last known marker with no fresh confirmation')
     await waitText('Last known location')
     await waitText(coordinates)
@@ -244,9 +245,17 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
 
   const latestTime = await reportGps(10.80, 106.69)
   await waitForPoint('10.8, 106.69', latestTime)
-  const latestMarker = await readMarker()
-  assert(latestMarker && Number(latestMarker.x) > 320 && Number(latestMarker.x) < 640
-    && Number(latestMarker.y) > 0 && Number(latestMarker.y) < 180, 'The map expands to include a distant north-east report')
+  assert.equal(await evaluate(`(() => {
+    const box = document.querySelector(${JSON.stringify(map)}).getBoundingClientRect()
+    const point = document.querySelector(${JSON.stringify(marker)}).getBoundingClientRect()
+    return point.width === 0 || point.right < box.left || point.left > box.right || point.bottom < box.top || point.top > box.bottom
+  })()`), true, 'A distant north-east report leaves the map view in place')
+  await click('Center on latest location')
+  await wait(`(() => {
+    const box = document.querySelector(${JSON.stringify(map)}).getBoundingClientRect()
+    const point = document.querySelector(${JSON.stringify(marker)}).getBoundingClientRect()
+    return Math.abs(point.x + point.width / 2 - box.x - box.width / 2) <= 2 && Math.abs(point.y + point.height / 2 - box.y - box.height / 2) <= 2
+  })()`, 'the distant report at the map center')
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false })
   assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'), false)
   await send('Emulation.clearDeviceMetricsOverride')
