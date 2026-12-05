@@ -11,4 +11,8 @@ The website is for parents. Every page, label, message, accessible name, and doc
 
 ## Checks
 
-Before a pull request that changes the UI, run lint, the unit tests, the build, and every smoke suite in the README, including SCRUM-18.
+Before a pull request that changes the UI, run lint, the unit tests, the build, and every smoke suite in the README, including SCRUM-18 and SCRUM-19.
+
+## Design system
+
+Read [`design-system/clms/MASTER.md`](design-system/clms/MASTER.md) before changing any page, component, or style. Build UI from the shared components in `src/components` and the tokens in `src/styles/tokens.css`; add a token there before using a new value. The unit suite rejects raw colours outside the token file and checks token contrast, and `tests/smoke-scrum-19.mjs` checks layout, focus, and shared styles at 390 px and 1280 px. Follow the design system as committed; do not regenerate it with ui-ux-pro-max.
