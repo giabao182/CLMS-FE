@@ -5,9 +5,9 @@ import { test } from 'node:test'
 import { api, ApiError } from '../src/shared/api/client.ts'
 import { createSessionController } from '../src/shared/sessionController.ts'
 import { childProfilePath, pageTitle } from '../src/app/navigation.ts'
-import { geofenceBoundary } from '../src/shared/geofenceGeometry.ts'
+import { bearingDegrees, destinationPoint, geofenceBoundary } from '../src/shared/geofenceGeometry.ts'
 import { centerTarget, initialView, mapPath, mapPoint, markerLabel, tileSettings } from '../src/shared/streetMapView.ts'
-import { draftFromGeofence, draftOverlay, parseDraft, pickDraftPoint } from '../src/features/geofences/geofenceDraft.ts'
+import { draftFromGeofence, draftOverlay, dragCircleCenter, dragCircleEdge, parseDraft, pickDraftPoint } from '../src/features/geofences/geofenceDraft.ts'
 import { excludedIn } from './parent-facing.mjs'
 import { contrast, namedColour, nonTextPairs, rawColour, readTokens, textPairs, tokenFile } from './design-tokens.mjs'
 import { monitoringFailureText, rejectedGeofence, saveFailureText } from '../src/features/geofences/geofenceMessages.ts'
@@ -246,6 +246,39 @@ test('a circle draft needs a center in range and a positive radius in meters', (
   assert.deepEqual(parseDraft({ ...picked, radius: ' 125.5 ' }).geofence, {
     type: 'CIRCLE', center: { lat: 10.123457, lon: 106.987654 }, radiusMeters: 125.5,
   })
+})
+
+test('dragging the circle handles moves the center and sets the radius in whole meters', () => {
+  const draft = { ...draftFromGeofence(null), center: { lat: '0', lon: '0' }, radius: '250.5' }
+  const moved = dragCircleCenter(draft, { lat: 10.123456789, lon: 186.987654321 })
+  assert.deepEqual(moved.center, { lat: '10.123457', lon: '-173.012346' })
+  assert.equal(moved.radius, '250.5')
+  assert.equal(dragCircleEdge(draft, { lat: 0, lon: 0.001 }).radius, '111')
+  assert.equal(dragCircleEdge(draft, { lat: 0.01, lon: 0 }).radius, '1112')
+  assert.equal(dragCircleEdge(draft, { lat: 0, lon: 0 }).radius, '1')
+  assert.deepEqual(dragCircleEdge(draft, { lat: 0, lon: 0.001 }).center, draft.center)
+})
+
+test('a destination lies on the circle at its bearing and defaults to due east', () => {
+  const oneDegree = 6371008.8 * Math.PI / 180
+  const near = (actual, expected) => {
+    assert(Math.abs(actual.lat - expected.lat) < 1e-9 && Math.abs(actual.lon - expected.lon) < 1e-9,
+      `${JSON.stringify(actual)} is near ${JSON.stringify(expected)}`)
+  }
+  near(destinationPoint({ lat: 0, lon: 0 }, oneDegree), { lat: 0, lon: 1 })
+  near(destinationPoint({ lat: 0, lon: 0 }, oneDegree, 0), { lat: 1, lon: 0 })
+  near(destinationPoint({ lat: 0, lon: 179.5 }, oneDegree), { lat: 0, lon: -179.5 })
+  assert.equal(bearingDegrees({ lat: 0, lon: 0 }, { lat: 1, lon: 0 }), 0)
+  assert.equal(bearingDegrees({ lat: 0, lon: 0 }, { lat: 0, lon: -1 }), 270)
+  assert.equal(bearingDegrees({ lat: 0, lon: 0 }, { lat: 0, lon: 0 }), 90)
+})
+
+test('picking a circle center fills a 100 m radius only when the radius is not valid', () => {
+  const blank = draftFromGeofence(null)
+  assert.equal(pickDraftPoint(blank, { lat: 1, lon: 2 }).radius, '100')
+  assert.equal(pickDraftPoint({ ...blank, radius: '-3' }, { lat: 1, lon: 2 }).radius, '100')
+  assert.equal(pickDraftPoint({ ...blank, radius: '42.5' }, { lat: 1, lon: 2 }).radius, '42.5')
+  assert.equal(pickDraftPoint({ ...blank, type: 'POLYGON' }, { lat: 1, lon: 2 }).radius, '')
 })
 
 test('a four-point draft fills the selected point from the map and leaves geometry rules to the server', () => {

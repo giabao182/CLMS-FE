@@ -15,18 +15,38 @@ export function unwrap(points: Coordinates[]): Coordinates[] {
   return result
 }
 
-export function circleBoundary(center: Coordinates, radiusMeters: number): Coordinates[] {
+function destination(center: Coordinates, radiusMeters: number, bearing: number): Coordinates {
   const latitude = center.lat * radians
-  const longitude = center.lon * radians
   const distance = radiusMeters / earthRadiusMeters
-  return Array.from({ length: 72 }, (_, index) => {
-    const bearing = index * 2 * Math.PI / 72
-    const lat = Math.asin(Math.sin(latitude) * Math.cos(distance) + Math.cos(latitude) * Math.sin(distance) * Math.cos(bearing))
-    const lon = longitude + Math.atan2(Math.sin(bearing) * Math.sin(distance) * Math.cos(latitude),
-      Math.cos(distance) - Math.sin(latitude) * Math.sin(lat))
-    return { lat: lat / radians, lon: wrapLongitude(lon / radians) }
-  })
+  const lat = Math.asin(Math.sin(latitude) * Math.cos(distance) + Math.cos(latitude) * Math.sin(distance) * Math.cos(bearing))
+  const lon = center.lon * radians + Math.atan2(Math.sin(bearing) * Math.sin(distance) * Math.cos(latitude),
+    Math.cos(distance) - Math.sin(latitude) * Math.sin(lat))
+  return { lat: lat / radians, lon: wrapLongitude(lon / radians) }
 }
+
+export const circleBoundary = (center: Coordinates, radiusMeters: number): Coordinates[] =>
+  Array.from({ length: 72 }, (_, index) => destination(center, radiusMeters, index * 2 * Math.PI / 72))
+
+export function distanceMeters(from: Coordinates, to: Coordinates) {
+  const halfLat = (to.lat - from.lat) * radians / 2
+  const halfLon = (to.lon - from.lon) * radians / 2
+  const chord = Math.sin(halfLat) ** 2 + Math.cos(from.lat * radians) * Math.cos(to.lat * radians) * Math.sin(halfLon) ** 2
+  return 2 * earthRadiusMeters * Math.asin(Math.min(1, Math.sqrt(chord)))
+}
+
+export const eastBearing = 90
+
+export function bearingDegrees(center: Coordinates, point: Coordinates) {
+  const deltaLon = (point.lon - center.lon) * radians
+  const y = Math.sin(deltaLon) * Math.cos(point.lat * radians)
+  const x = Math.cos(center.lat * radians) * Math.sin(point.lat * radians)
+    - Math.sin(center.lat * radians) * Math.cos(point.lat * radians) * Math.cos(deltaLon)
+  if (Math.hypot(x, y) < 1e-15) return eastBearing
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360
+}
+
+export const destinationPoint = (center: Coordinates, meters: number, bearing = eastBearing) =>
+  destination(center, meters, bearing * radians)
 
 export const geofenceBoundary = (geofence: Geofence) =>
   geofence.type === 'CIRCLE' ? circleBoundary(geofence.center, geofence.radiusMeters) : [...geofence.points]
