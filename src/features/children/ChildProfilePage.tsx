@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type SubmitEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type SubmitEvent } from 'react'
 import { useParams } from 'react-router'
 import { PageHeader } from '../../components/PageHeader'
 import { Button, ButtonLink } from '../../components/ui/Button'
@@ -8,7 +8,7 @@ import { Notice } from '../../components/ui/Notice'
 import { api, ApiError, errorText } from '../../shared/api/client'
 import type { ActiveAlert, ChildProfile } from '../../shared/api/types'
 import { useSession } from '../../shared/sessionContext'
-import { OutOfAreaBanner } from '../alerts/OutOfAreaBanner'
+import { usePublishProfileAlert } from '../alerts/profileAlert'
 import { ChildDevice } from './ChildDevice'
 import { invalidDisplayName, validDisplayName } from './displayName'
 import styles from './ChildProfilePage.module.css'
@@ -27,9 +27,11 @@ function ChildProfileEditor({ childId }: { childId: string }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
-  const [alert, setAlert] = useState<ActiveAlert | null>(null)
+  const publishAlert = usePublishProfileAlert()
+  const profileName = load.phase === 'ready' ? load.profile.displayName : ''
   const syncAlert = useCallback((next: ActiveAlert | null) =>
-    setAlert((current) => current?.id === next?.id ? current : next), [])
+    publishAlert({ childId, alert: next && { ...next, childName: profileName } }), [childId, profileName, publishAlert])
+  useLayoutEffect(() => () => publishAlert(null), [publishAlert])
   const pendingSave = useRef<AbortController | null>(null)
   const { syncChild } = useSession()
   const markUnavailable = useCallback(() => {
@@ -95,7 +97,6 @@ function ChildProfileEditor({ childId }: { childId: string }) {
     <PageHeader title={load.phase === 'ready' ? load.profile.displayName : 'Child profile'}
       description="Manage this profile, pair your child's device, see their location, and set up the allowed area and monitoring."
       action={<ButtonLink to="/dashboard" variant="secondary">Back to overview</ButtonLink>} />
-    {load.phase === 'ready' && alert && <OutOfAreaBanner key={alert.id} childName={load.profile.displayName} alert={alert} />}
     {load.phase === 'loading' && <p role="status">Loading child profile…</p>}
     {load.phase === 'error' && <Card>
       <Notice tone="danger" role="alert">{errorText(load.error)}</Notice>

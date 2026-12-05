@@ -35,6 +35,16 @@ export interface ActiveAlert {
   location: GpsPosition
 }
 
+export interface OpenAlert extends ActiveAlert {
+  childName: string
+}
+
+export interface PushSubscriptionBody {
+  endpoint: string
+  expirationTime?: number | null
+  keys: { p256dh: string; auth: string }
+}
+
 export interface GeofenceSnapshot {
   childId: string
   geofence: Geofence | null

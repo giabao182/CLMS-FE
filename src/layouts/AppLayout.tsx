@@ -6,18 +6,25 @@ import { Button } from '../components/ui/Button'
 import { Notice } from '../components/ui/Notice'
 import { useSession } from '../shared/sessionContext'
 import { errorText } from '../shared/api/client'
+import { AlertBar } from '../features/alerts/AlertBar'
+import { type ProfileAlert, ProfileAlertContext } from '../features/alerts/profileAlert'
+import { forgetBrowserPush } from '../features/notifications/browserPush'
 import styles from './AppLayout.module.css'
 
 export function AppLayout() {
   const session = useSession()
   const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState('')
+  const [profileAlert, setProfileAlert] = useState<ProfileAlert | null>(null)
   const main = useRef<HTMLElement>(null)
   useEffect(() => main.current?.focus({ preventScroll: true }), [])
   const logout = async () => {
     setSigningOut(true)
     setError('')
-    try { await session.signOut() }
+    try {
+      await forgetBrowserPush()
+      await session.signOut()
+    }
     catch (failure) { setError(errorText(failure)) }
     finally { setSigningOut(false) }
   }
@@ -31,7 +38,8 @@ export function AppLayout() {
     </header>
     <main ref={main} id="main-content" tabIndex={-1} className={styles.content}>
       {error && <Notice tone="danger" role="alert">{error}</Notice>}
-      <div><Outlet /></div>
+      <AlertBar profileAlert={profileAlert} />
+      <ProfileAlertContext value={setProfileAlert}><div><Outlet /></div></ProfileAlertContext>
     </main>
   </>
 }

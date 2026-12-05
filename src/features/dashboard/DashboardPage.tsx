@@ -6,6 +6,7 @@ import { Card } from '../../components/ui/Card'
 import { Button, ButtonLink } from '../../components/ui/Button'
 import { Notice } from '../../components/ui/Notice'
 import { addChildPath, childProfilePath } from '../../app/navigation'
+import { BrowserNotificationsCard } from '../notifications/BrowserNotificationsCard'
 import styles from './DashboardPage.module.css'
 
 export function DashboardPage() {
@@ -34,5 +35,6 @@ export function DashboardPage() {
         <h2 className={styles.profileName}>{child.displayName}</h2>
         <ButtonLink to={childProfilePath(child.id)}>Open profile</ButtonLink>
       </Card>)}</section>}
+    <BrowserNotificationsCard />
   </>
 }
