@@ -14,6 +14,7 @@ import { contrast, namedColour, nonTextPairs, rawColour, readTokens, textPairs, 
 import { monitoringFailureText, rejectedGeofence, saveFailureText } from '../src/features/geofences/geofenceMessages.ts'
 import { visibleAlerts } from '../src/features/alerts/openAlerts.ts'
 import { mergeAlerts } from '../src/features/alerts/profileAlert.ts'
+import { monitoringView } from '../src/features/geofences/monitoringView.ts'
 
 const childA = { id: 'a', displayName: 'Demo Child A' }
 const childB = { id: 'b', displayName: 'Demo Child B' }
@@ -498,4 +499,14 @@ test('only the token stylesheet declares colours', async () => {
     })
   }
   assert.deepEqual(findings, [])
+})
+
+test('monitoring view shows an interruption warning only from a current monitored snapshot', () => {
+  const warning = { id: 'warning-1', startedAt: '2026-01-01T00:00:06.000Z', lastUpdatedAt: '2026-01-01T00:00:00.000Z' }
+  const snapshot = { childId: 'child-1', geofence: null, monitoringEnabled: true, result: 'UNKNOWN', activeAlert: null, monitoringWarning: warning }
+  assert.deepEqual(monitoringView({ snapshot, refreshFailed: false, fresh: false }), { result: 'UNKNOWN', alert: null, warning })
+  assert.equal(monitoringView({ snapshot, refreshFailed: true, fresh: false }).warning, null)
+  assert.equal(monitoringView({ snapshot: { ...snapshot, monitoringEnabled: false }, refreshFailed: false, fresh: false }).warning, null)
+  assert.equal(monitoringView({ snapshot: { ...snapshot, monitoringWarning: null }, refreshFailed: false, fresh: false }).warning, null)
+  assert.equal(monitoringView({ snapshot: null, refreshFailed: false, fresh: false }).warning, null)
 })

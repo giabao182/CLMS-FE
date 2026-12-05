@@ -45,12 +45,19 @@ export interface PushSubscriptionBody {
   keys: { p256dh: string; auth: string }
 }
 
+export interface MonitoringWarning {
+  id: string
+  startedAt: string
+  lastUpdatedAt: string | null
+}
+
 export interface GeofenceSnapshot {
   childId: string
   geofence: Geofence | null
   monitoringEnabled: boolean
   result: LocationStatus | null
   activeAlert: ActiveAlert | null
+  monitoringWarning: MonitoringWarning | null
 }
 
 export type ChildLocationReport = { childId: string } & (

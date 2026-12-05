@@ -40,7 +40,7 @@ Shared components live in `src/components` and own their CSS modules. Feature co
 | `Card` | The surface for every region and setup task. The page supplies its heading. |
 | `Input`, `Select`, `Checkbox` | `Input` and `Select` share the `Field` wrapper. Every field has a visible label. Hints and errors are linked through `aria-describedby`. Errors carry an icon and the outside colour. |
 | `StatusBadge` | Location: Inside (check icon), Outside (warning triangle), Unknown (question icon, dashed border). Monitoring: on (play icon), off (pause icon, dashed border). |
-| `Notice` | Page and form messages: `info`, `success`, `warning`, and `danger`, each with its own icon and a left accent border. An out-of-area alert is a `danger` notice with a title; the alert bar stacks one per child. |
+| `Notice` | Page and form messages: `info`, `success`, `warning`, and `danger`, each with its own icon and a left accent border. An out-of-area alert is a `danger` notice with a title; the alert bar stacks one per child. A monitoring interruption warning is a `warning` notice with a title in the profile's Status region. |
 | `PageHeader` | The page title, a one-line description, and an optional action. |
 | `Brand` | The CLMS mark and name, linking to the overview. |
 

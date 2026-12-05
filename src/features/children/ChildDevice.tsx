@@ -153,6 +153,6 @@ export function ChildDevice({ profile, nameForm, onUnavailable, onAlertChange }:
       {notice && <Notice tone="success" role="status">{notice}</Notice>}
     </Card>
 
-  return <ChildMonitoring childId={id} paired={Boolean(pairing)} onUnavailable={onUnavailable} onAlertChange={onAlertChange}
+  return <ChildMonitoring childId={id} childName={displayName} paired={Boolean(pairing)} onUnavailable={onUnavailable} onAlertChange={onAlertChange}
     setup={<>{pairingCard}{nameForm}</>} />
 }
