@@ -168,7 +168,7 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   await pause(600)
   await click('Fit location and allowed area')
   await pause(600)
-  assert.equal(await inView(savedArea), true, 'Fit location and geofence frames the saved geofence')
+  assert.equal(await inView(savedArea), true, 'Fit location and allowed area frames the saved allowed area')
   const pickedFields = () => evaluate('[1, 2, 3, 4].flatMap(index => ["Lat", "Lon"].map(axis => document.querySelector(`[name=point${index}${axis}]`).value))')
   const beforeDoubleClick = await pickedFields()
   const savedWidth = () => evaluate(`document.querySelector(${JSON.stringify(savedArea)}).getBoundingClientRect().width`)

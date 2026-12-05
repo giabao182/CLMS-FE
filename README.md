@@ -2,7 +2,7 @@
 
 Frontend môn Công nghệ phần mềm nâng cao (CNPMNC), Assignment 3. Website dành cho phụ huynh quản lý liên kết thiết bị với trẻ, theo dõi vị trí, thiết lập vùng cho phép và nhận cảnh báo.
 
-**Ngôn ngữ giao diện: tiếng Anh (English).** Áp dụng cho tất cả màn hình, điều hướng, label, lỗi và thông báo. Tài liệu trao đổi nội bộ có thể viết tiếng Việt. Hai thành viên FE và AI hỗ trợ phải giữ quy ước này khi phát triển feature mới. Agents follow [AGENTS.md](AGENTS.md), which keeps the UI parent-facing.
+**Ngôn ngữ giao diện: tiếng Anh (English).** Áp dụng cho tất cả màn hình, điều hướng, label, lỗi và thông báo. Tài liệu trao đổi nội bộ có thể viết tiếng Việt. Hai thành viên FE và AI hỗ trợ phải giữ quy ước này khi phát triển feature mới. Agent làm theo [AGENTS.md](AGENTS.md): giao diện chỉ hiển thị thông tin dành cho phụ huynh.
 
 The Demo 1 website connects sign-up, sign-in, sign-out, and the protected children overview to the parent API. From a child profile, a parent can edit the display name, pair a prepared Arduino device, and see GPS on a street map. Use fictitious accounts.
 

@@ -6,7 +6,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { Input } from '../../components/ui/Input'
 import { Button } from '../../components/ui/Button'
 import styles from './AccountForm.module.css'
-import { emailError } from './authForm'
+import { emailError } from './emailValidation'
 
 export function AccountForm({ register = false }: { register?: boolean }) {
   const [email, setEmail] = useState('')
