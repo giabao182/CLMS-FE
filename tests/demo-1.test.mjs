@@ -193,9 +193,11 @@ test('the alert bar shows alerts only while the last successful read is under fi
 test('an open child profile decides its own alert in the alert bar', () => {
   const alertFor = (childId, childName, id = childId) => ({ id, childId, childName, location: { lat: 1, lon: 2, updatedAt: '2026-01-01T00:00:00.000Z' } })
   const polled = [alertFor('b', 'Bao'), alertFor('a', 'An')]
-  assert.deepEqual(mergeAlerts(polled, null), polled)
-  assert.deepEqual(mergeAlerts(polled, { childId: 'a', alert: null }), [alertFor('b', 'Bao')])
-  assert.deepEqual(mergeAlerts([alertFor('b', 'Bao')], { childId: 'a', alert: alertFor('a', 'An', 'new') }),
+  assert.deepEqual(mergeAlerts(polled, null, null), polled)
+  assert.deepEqual(mergeAlerts(polled, 'a', null), [alertFor('b', 'Bao')])
+  assert.deepEqual(mergeAlerts(polled, 'a', { childId: 'b', alert: alertFor('b', 'Bao', 'stale') }), [alertFor('b', 'Bao')])
+  assert.deepEqual(mergeAlerts(polled, 'a', { childId: 'a', alert: null }), [alertFor('b', 'Bao')])
+  assert.deepEqual(mergeAlerts([alertFor('b', 'Bao')], 'a', { childId: 'a', alert: alertFor('a', 'An', 'new') }),
     [alertFor('a', 'An', 'new'), alertFor('b', 'Bao')])
 })
 

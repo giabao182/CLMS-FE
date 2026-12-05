@@ -10,9 +10,10 @@ export const ProfileAlertContext = createContext<(next: ProfileAlert | null) => 
 
 export const usePublishProfileAlert = () => useContext(ProfileAlertContext)
 
-export function mergeAlerts(polled: OpenAlert[], profile: ProfileAlert | null): OpenAlert[] {
-  if (!profile) return polled
-  const others = polled.filter((alert) => alert.childId !== profile.childId)
-  const merged = profile.alert ? [...others, profile.alert] : others
+export function mergeAlerts(polled: OpenAlert[], openProfile: string | null, profile: ProfileAlert | null): OpenAlert[] {
+  if (openProfile === null) return polled
+  const others = polled.filter((alert) => alert.childId !== openProfile)
+  const own = profile?.childId === openProfile ? profile.alert : null
+  const merged = own ? [...others, own] : others
   return merged.sort((left, right) => left.childName.localeCompare(right.childName) || left.childId.localeCompare(right.childId))
 }
