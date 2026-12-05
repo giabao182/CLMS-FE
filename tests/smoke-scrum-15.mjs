@@ -16,6 +16,7 @@ const mapSelector = '[aria-label^="Street map"]'
 const savedArea = `${mapSelector} [aria-label="Saved geofence"]`
 const draftArea = `${mapSelector} [aria-label="Draft geofence"]`
 const rejection = 'The server rejected this geofence.'
+const pause = (ms) => new Promise((done) => setTimeout(done, ms))
 
 await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, expireSessions, wait, waitText, go, onPage, fill, click, send }) => {
   const emailA = `parent-a-${randomUUID()}@example.test`
@@ -47,21 +48,24 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   const monitoringStatus = () => evaluate('document.querySelector(\'[aria-label="Monitoring status"]\')?.innerText.trim().replace(/\\s+/g, " ")')
   const waitStatus = (expected) => wait(`document.querySelector('[aria-label="Monitoring status"]')?.innerText.trim().replace(/\\s+/g, " ") === ${JSON.stringify(expected)}`,
     `monitoring status ${expected}`)
-  const pickerRect = async () => {
-    await evaluate(`document.querySelector(${JSON.stringify(mapSelector)}).scrollIntoView({ block: "center" })`)
-    return evaluate(`(() => { const r = document.querySelector(${JSON.stringify(mapSelector)}).getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height } })()`)
+  const scrollToMap = () => evaluate(`document.querySelector(${JSON.stringify(mapSelector)}).scrollIntoView({ block: "center" })`)
+  const mapPoint = async (fractionX, fractionY) => {
+    await scrollToMap()
+    const rect = await evaluate(`(() => { const r = document.querySelector(${JSON.stringify(mapSelector)}).getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height } })()`)
+    return { x: rect.left + rect.width * fractionX, y: rect.top + rect.height * fractionY }
   }
-  const clickMap = async (fractionX, fractionY) => {
-    const rect = await pickerRect()
-    const x = rect.left + rect.width * fractionX
-    const y = rect.top + rect.height * fractionY
-    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 })
-    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 })
+  const clickMap = async (fractionX, fractionY, clickCount = 1) => {
+    const { x, y } = await mapPoint(fractionX, fractionY)
+    for (let count = 1; count <= clickCount; count++) {
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: count })
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: count })
+    }
+    await pause(400)
   }
   const press = async (key, code, keyCode, text) => {
     await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: keyCode, ...(text ? { text } : {}) })
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode })
-    await new Promise((done) => setTimeout(done, 350))
+    await pause(350)
   }
 
   await go('/login')
@@ -104,16 +108,19 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
       return fetchFromBrowser(path, options)
     }
   })()`)
-  await pickerRect()
+  await scrollToMap()
   await evaluate(`document.querySelector(${JSON.stringify(mapSelector)}).focus()`)
   await press('ArrowRight', 'ArrowRight', 39)
   await press('ArrowRight', 'ArrowRight', 39)
   await press('ArrowUp', 'ArrowUp', 38)
   await waitText('Map center at 10.77')
   assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), 'Street map, showing the saved geofence')
+  const announced = await evaluate('document.body.innerText.match(/Map center at (\\S+), (\\S+)/).slice(1).map(Number)')
   await press('Enter', 'Enter', 13, '\r')
   await wait(`Number(document.querySelector('[name=centerLon]').value) > 106.66`, 'keyboard pick moves the center east')
   assert(Number(await value('centerLat')) > 10.77, 'The keyboard pick moves the center north')
+  assert.deepEqual([Number(await value('centerLat')), Number(await value('centerLon'))], announced,
+    'Enter sets the announced center coordinates')
   await wait(`Boolean(document.querySelector(${JSON.stringify(draftArea)}))`, 'draft circle')
   await clickMap(0.25, 0.25)
   await wait(`Number(document.querySelector('[name=centerLon]').value) < 106.66`, 'pointer pick moves the center west')
@@ -151,17 +158,25 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
       && shape.width > map.width / 4
   })()`)
   await click('Show world view')
-  await new Promise((done) => setTimeout(done, 600))
+  await pause(600)
   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(draftArea)}).getBoundingClientRect().width < 4`), true,
     'The world view shrinks the draft to a point')
   await click('Fit draft')
-  await new Promise((done) => setTimeout(done, 600))
+  await pause(600)
   assert.equal(await inView(draftArea), true, 'Fit draft frames the draft')
   await click('Show world view')
-  await new Promise((done) => setTimeout(done, 600))
+  await pause(600)
   await click('Fit location and geofence')
-  await new Promise((done) => setTimeout(done, 600))
+  await pause(600)
   assert.equal(await inView(savedArea), true, 'Fit location and geofence frames the saved geofence')
+  const pickedFields = () => evaluate('[1, 2, 3, 4].flatMap(index => ["Lat", "Lon"].map(axis => document.querySelector(`[name=point${index}${axis}]`).value))')
+  const beforeDoubleClick = await pickedFields()
+  const savedWidth = () => evaluate(`document.querySelector(${JSON.stringify(savedArea)}).getBoundingClientRect().width`)
+  const widthBeforeZoom = await savedWidth()
+  await clickMap(0.5, 0.5, 2)
+  await pause(400)
+  assert(await savedWidth() > widthBeforeZoom * 1.5, 'A double-click zooms in')
+  assert.deepEqual(await pickedFields(), beforeDoubleClick, 'A double-click to zoom leaves the geofence points unchanged')
   const points = []
   for (let index = 1; index <= 4; index++) {
     points.push({ lat: Number(await value(`point${index}Lat`)), lon: Number(await value(`point${index}Lon`)) })

@@ -14,11 +14,21 @@ export function tileSettings(override?: string) {
   }
 }
 
-export const mapPath = (points: Coordinates[]) => unwrap(points)
+const turnsToward = (longitude: number, reference?: number) =>
+  reference === undefined ? 0 : Math.round((reference - longitude) / 360) * 360
 
-export function initialView(points: Coordinates[]): MapView {
-  if (points.length === 0) return { center: { lat: 0, lon: 0 }, zoom: 2 }
+export const mapPoint = (point: Coordinates, reference?: number): Coordinates =>
+  ({ lat: point.lat, lon: point.lon + turnsToward(point.lon, reference) })
+
+export function mapPath(points: Coordinates[], reference?: number): Coordinates[] {
   const path = unwrap(points)
+  const shift = path.length ? turnsToward(path[0].lon, reference) : 0
+  return shift ? path.map(({ lat, lon }) => ({ lat, lon: lon + shift })) : path
+}
+
+export function initialView(points: Coordinates[], reference?: number): MapView {
+  if (points.length === 0) return { center: { lat: 0, lon: 0 }, zoom: 2 }
+  const path = mapPath(points, reference)
   const latitudes = path.map(({ lat }) => lat)
   const longitudes = path.map(({ lon }) => lon)
   return {

@@ -5,7 +5,7 @@ import { CircleMarker, MapContainer, Polygon, Polyline, TileLayer, Tooltip, useM
 import { Button } from '../../components/ui/Button'
 import type { Coordinates } from '../../shared/api/types'
 import { wrapLongitude } from '../../shared/geofenceGeometry'
-import { centerTarget, initialView, mapPath, markerLabel, tileSettings, type MapView } from '../../shared/streetMapView'
+import { centerTarget, initialView, mapPath, mapPoint, markerLabel, tileSettings, type MapView } from '../../shared/streetMapView'
 import type { DraftOverlay } from '../geofences/geofenceDraft'
 import styles from './ChildProfilePage.module.css'
 
@@ -13,6 +13,7 @@ const tiles = tileSettings(import.meta.env.VITE_CLMS_TILE_URL)
 const toLatLng = ({ lat, lon }: Coordinates): [number, number] => [lat, lon]
 const fromLatLng = ({ lat, lng }: LatLng): Coordinates => ({ lat, lon: wrapLongitude(lng) })
 const labelled = (name: string) => ({ add: (event: LeafletEvent) => (event.target as Path).getElement()?.setAttribute('aria-label', name) })
+const doubleClickWindowMs = 250
 
 function showView(map: LeafletMap, view: MapView) {
   if ('bounds' in view) map.fitBounds(view.bounds.map(toLatLng), { padding: [24, 24], maxZoom: 17 })
@@ -20,8 +21,15 @@ function showView(map: LeafletMap, view: MapView) {
 }
 
 function MapEvents({ onPick, onCenter }: { onPick: (point: Coordinates) => void; onCenter: (text: string) => void }) {
+  const pendingClick = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(pendingClick.current), [])
   const map = useMapEvents({
-    click: (event) => onPick(fromLatLng(event.latlng)),
+    click: (event) => {
+      window.clearTimeout(pendingClick.current)
+      const point = fromLatLng(event.latlng)
+      pendingClick.current = window.setTimeout(() => onPick(point), doubleClickWindowMs)
+    },
+    dblclick: () => window.clearTimeout(pendingClick.current),
     keydown: (event) => {
       if (event.originalEvent.key === 'Enter') onPick(fromLatLng(map.getCenter()))
     },
@@ -50,16 +58,17 @@ export function StreetMap({ location, fresh, ready, savedArea = null, draft = nu
   const label = markerLabel(fresh)
   const contents = [savedArea && 'saved geofence', draft && 'draft geofence'].filter(Boolean).join(' and ')
   const mapLabel = `Street map${location ? `, ${label.toLowerCase()}` : ''}${contents ? `, showing the ${contents}` : ''}`
-  const known = [...(savedArea ?? []), ...(location ? [location] : [])]
-  const knownKey = JSON.stringify(known)
+  const reference = (savedArea?.[0] ?? location ?? draft?.markers[0]?.point)?.lon
+  const framingPoints = [...(savedArea ?? []), ...(location ? [location] : [])]
+  const framingKey = JSON.stringify(framingPoints)
 
   useEffect(() => {
     if (!map || !ready || framed.current) return
-    const points: Coordinates[] = JSON.parse(knownKey)
+    const points: Coordinates[] = JSON.parse(framingKey)
     if (points.length === 0) return
     framed.current = true
     showView(map, initialView(points))
-  }, [knownKey, map, ready])
+  }, [framingKey, map, ready])
 
   useEffect(() => {
     if (!map) return
@@ -73,26 +82,28 @@ export function StreetMap({ location, fresh, ready, savedArea = null, draft = nu
   const pick = (point: Coordinates) => {
     if (!disabled) onPick?.(point)
   }
-  const fit = (points: Coordinates[]) => map && showView(map, initialView(points))
-  const draftPath = draft ? mapPath(draft.area) : []
+  const frame = (points: Coordinates[]) => map && showView(map, initialView(points, reference))
+  const draftPath = draft ? mapPath(draft.area, reference).map(toLatLng) : []
+  const draftProps = {
+    eventHandlers: labelled('Draft geofence'),
+    pathOptions: { className: styles.draftArea, dashArray: '6 4', interactive: false },
+  }
 
   return <div className={styles.streetMap}>
     <div className={styles.mapFrame}>
       <MapContainer ref={setMap} className={styles.mapCanvas} center={[0, 0]} zoom={2} maxZoom={tiles.maxZoom}
         scrollWheelZoom={false} worldCopyJump={false}>
         <TileLayer url={tiles.url} attribution={tiles.attribution} maxZoom={tiles.maxZoom} />
-        {savedArea && <Polygon positions={mapPath(savedArea).map(toLatLng)} eventHandlers={labelled('Saved geofence')}
+        {savedArea && <Polygon positions={mapPath(savedArea, reference).map(toLatLng)} eventHandlers={labelled('Saved geofence')}
           pathOptions={{ className: styles.savedArea, interactive: false }} />}
         {draftPath.length > 1 && (draft?.closed
-          ? <Polygon key="closed" positions={draftPath.map(toLatLng)} eventHandlers={labelled('Draft geofence')}
-            pathOptions={{ className: styles.draftArea, dashArray: '6 4', interactive: false }} />
-          : <Polyline key="open" positions={draftPath.map(toLatLng)} eventHandlers={labelled('Draft geofence')}
-            pathOptions={{ className: styles.draftArea, dashArray: '6 4', interactive: false }} />)}
-        {draft?.markers.map(({ point, label: pointLabel }) => <CircleMarker key={pointLabel} center={toLatLng(point)} radius={6}
+          ? <Polygon key="closed" positions={draftPath} {...draftProps} />
+          : <Polyline key="open" positions={draftPath} {...draftProps} />)}
+        {draft?.markers.map(({ point, label: pointLabel }) => <CircleMarker key={pointLabel} center={toLatLng(mapPoint(point, reference))} radius={6}
           eventHandlers={labelled(`Draft point ${pointLabel}`)} pathOptions={{ className: styles.draftPoint, interactive: false }}>
           <Tooltip permanent direction="right" offset={[8, 0]} className={styles.draftLabel}>{pointLabel}</Tooltip>
         </CircleMarker>)}
-        {location && <CircleMarker key={label} center={toLatLng(location)} radius={10} eventHandlers={labelled(`${label} marker`)}
+        {location && <CircleMarker key={label} center={toLatLng(mapPoint(location, reference))} radius={10} eventHandlers={labelled(`${label} marker`)}
           pathOptions={{ className: fresh ? styles.currentMarker : styles.lastKnownMarker, weight: 3, interactive: false }} />}
         {onPick && <MapEvents onPick={pick} onCenter={setCenterText} />}
       </MapContainer>
@@ -106,14 +117,16 @@ export function StreetMap({ location, fresh, ready, savedArea = null, draft = nu
     </>}
     <div className={styles.actions}>
       <Button variant="secondary" disabled={!location} onClick={() => {
-        if (map && location) showView(map, centerTarget(location, map.getZoom()))
+        if (map && location) showView(map, centerTarget(mapPoint(location, reference), map.getZoom()))
       }}>Center on latest location</Button>
       <Button variant="secondary" disabled={!draft}
-        onClick={() => draft && fit(draft.area.length ? draft.area : draft.markers.map(({ point }) => point))}>
+        onClick={() => draft && frame(draft.area.length ? draft.area : draft.markers.map(({ point }) => point))}>
         Fit draft
       </Button>
-      <Button variant="secondary" disabled={known.length === 0} onClick={() => fit(known)}>Fit location and geofence</Button>
-      <Button variant="secondary" onClick={() => fit([])}>Show world view</Button>
+      <Button variant="secondary" disabled={framingPoints.length === 0} onClick={() => frame(framingPoints)}>
+        Fit location and geofence
+      </Button>
+      <Button variant="secondary" onClick={() => map && showView(map, initialView([]))}>Show world view</Button>
     </div>
   </div>
 }

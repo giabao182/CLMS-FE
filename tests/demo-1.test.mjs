@@ -4,7 +4,7 @@ import { api, ApiError } from '../src/shared/api/client.ts'
 import { createSessionController } from '../src/shared/sessionController.ts'
 import { childProfilePath, pageTitle } from '../src/app/navigation.ts'
 import { geofenceBoundary } from '../src/shared/geofenceGeometry.ts'
-import { centerTarget, initialView, mapPath, markerLabel, tileSettings } from '../src/shared/streetMapView.ts'
+import { centerTarget, initialView, mapPath, mapPoint, markerLabel, tileSettings } from '../src/shared/streetMapView.ts'
 import { draftFromGeofence, draftOverlay, parseDraft, pickDraftPoint } from '../src/features/geofences/geofenceDraft.ts'
 import { monitoringFailureText, rejectedGeofence, saveFailureText } from '../src/features/geofences/geofenceMessages.ts'
 
@@ -202,6 +202,22 @@ test('a four-point geofence across the antimeridian keeps its submitted order an
   const { bounds: [southWest, northEast] } = initialView([...points, { lat: 10.0005, lon: -179.9 }])
   assert.equal(southWest.lon, 179.999)
   assert(Math.abs(northEast.lon - 180.1) < 1e-9)
+})
+
+test('a position and draft points beside an antimeridian geofence are drawn on the same world copy as the ring', () => {
+  const ring = geofenceBoundary({ type: 'CIRCLE', center: { lat: 10, lon: 179.9995 }, radiusMeters: 100 })
+  const reference = ring[0].lon
+  const position = { lat: 10.0001, lon: -179.9 }
+  const drawn = mapPoint(position, reference)
+  assert.equal(drawn.lat, position.lat)
+  assert(Math.abs(drawn.lon - 180.1) < 1e-9)
+  const { bounds: [southWest, northEast] } = initialView([...ring, position], reference)
+  assert(drawn.lon >= southWest.lon && drawn.lon <= northEast.lon, 'The framed view contains the drawn position')
+  const draft = [{ lat: 10, lon: -179.999 }, { lat: 10.001, lon: 179.999 }]
+  assert.deepEqual(mapPath(draft, reference).map(({ lon }) => Math.round(lon * 1000) / 1000), [180.001, 179.999])
+  const { bounds: [draftWest, draftEast] } = initialView(draft, reference)
+  assert(draftWest.lon > 179.99 && draftEast.lon < 180.01, 'A draft is framed where it is drawn')
+  assert.deepEqual(mapPoint({ lat: 10.77, lon: 106.66 }, 106.65), { lat: 10.77, lon: 106.66 })
 })
 
 test('centering returns to the latest position at street zoom and labels the marker by freshness', () => {

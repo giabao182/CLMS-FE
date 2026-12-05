@@ -7,13 +7,13 @@ import { withDemoBrowser } from './demo-browser.mjs'
 const deviceId = randomUUID()
 const thingId = randomUUID()
 const token = randomBytes(32).toString('base64url')
-const stages = ['tiles', 'states', 'center', 'offline', 'layout']
-const reached = (stage) => stages.indexOf(through) >= stages.indexOf(stage)
-const pause = (ms) => new Promise((done) => setTimeout(done, ms))
+const stages = ['tiles', 'fresh', 'expiry', 'center', 'offline', 'layout']
 const mapSelector = '[aria-label^="Street map"]'
 const markerSelector = `${mapSelector} [aria-label$="location marker"]`
 const through = process.argv[2] ?? stages.at(-1)
 assert(stages.includes(through))
+const reached = (stage) => stages.indexOf(through) >= stages.indexOf(stage)
+const pause = (ms) => new Promise((done) => setTimeout(done, ms))
 
 await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wait, go, onPage, fill, click, waitText, send, tiles }) => {
   const emailA = `parent-a-${randomUUID()}@example.test`
@@ -48,7 +48,7 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   assert.equal((await loadTile('https://a.tile.openstreetmap.org/2/3/2.png')).status, 200,
     'Requests to other OpenStreetMap hosts stay inside the harness')
   console.log('PASS tiles: the harness serves and records tile requests and can fail every tile without contacting OpenStreetMap.')
-  if (!reached('states')) return
+  if (!reached('fresh')) return
 
   const profilePath = await evaluate('document.querySelector(\'a[href^="/dashboard/children/"]\').pathname')
   const childId = decodeURIComponent(profilePath.split('/').at(-1))
@@ -113,6 +113,7 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   })()`, 'a north-east report moves the marker right and up')
   const secondMarker = await readMarker()
   console.log('PASS fresh: an empty street map before the first report, then plotted Cloud updates that move the marker.')
+  if (!reached('expiry')) return
 
   await wait(`document.querySelector(${JSON.stringify(mapSelector)})?.getAttribute('aria-label') === 'Street map, last known location'`,
     'last known marker after expiry')
@@ -128,7 +129,7 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
     assert(names.referer?.startsWith(origin), 'Tile requests carry the website Referer')
     assert(!/no-cache/i.test(`${names['cache-control'] ?? ''} ${names.pragma ?? ''}`), 'Tile requests do not bypass caches')
   }
-  console.log('PASS last known: expiry keeps the marker and timestamp under Last known location, and tiles follow the OpenStreetMap policy.')
+  console.log('PASS expiry: expiry keeps the marker and timestamp under Last known location, and tiles follow the OpenStreetMap policy.')
   if (!reached('center')) return
 
   const mapBox = () => evaluate(`(() => {
@@ -139,13 +140,21 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
     await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: keyCode })
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode })
   }
+  const zoomOut = async (steps) => {
+    for (let step = 0; step < steps; step++) {
+      await evaluate(`document.querySelector(${JSON.stringify(mapSelector)} + ' .leaflet-control-zoom-out').click()`)
+      await pause(400)
+    }
+  }
+  const markerCentered = `(() => {
+    const map = document.querySelector(${JSON.stringify(mapSelector)}).getBoundingClientRect()
+    const marker = document.querySelector(${JSON.stringify(markerSelector)}).getBoundingClientRect()
+    return Math.abs(marker.x + marker.width / 2 - map.x - map.width / 2) <= 2 && Math.abs(marker.y + marker.height / 2 - map.y - map.height / 2) <= 2
+  })()`
   const zoomsRequested = (from) => tiles.requests.slice(from).map(({ url }) => Number(url.split('/')[3]))
   assert.equal(await centerDisabled(), false)
   await evaluate(`document.querySelector(${JSON.stringify(mapSelector)}).scrollIntoView({ block: 'center' })`)
-  for (let step = 0; step < 3; step++) {
-    await evaluate(`document.querySelector(${JSON.stringify(mapSelector)} + ' .leaflet-control-zoom-out').click()`)
-    await pause(400)
-  }
+  await zoomOut(3)
   await evaluate(`document.querySelector(${JSON.stringify(mapSelector)}).focus()`)
   for (let step = 0; step < 2; step++) await press('ArrowRight', 'ArrowRight', 39)
   await pause(400)
@@ -154,11 +163,7 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   assert(Math.abs(offCenter.x - box.width / 2) > 40, 'Panning moves the marker away from the center')
   const before = tiles.requests.length
   await click('Center on latest location')
-  await wait(`(() => {
-    const map = document.querySelector(${JSON.stringify(mapSelector)}).getBoundingClientRect()
-    const marker = document.querySelector(${JSON.stringify(markerSelector)}).getBoundingClientRect()
-    return Math.abs(marker.x + marker.width / 2 - map.x - map.width / 2) <= 2 && Math.abs(marker.y + marker.height / 2 - map.y - map.height / 2) <= 2
-  })()`, 'the latest position at the map center')
+  await wait(markerCentered, 'the latest position at the map center')
   await pause(500)
   assert(zoomsRequested(before).length > 0 && zoomsRequested(before).every((zoom) => zoom === 16), 'Centering zooms in to street level')
   const centered = await readMarker()
@@ -187,20 +192,13 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   await wait(`Boolean(document.querySelector(${JSON.stringify(markerSelector)}))`, 'marker without tiles')
   assert(tiles.requests.length > failedFrom, 'The map tried to load tiles')
   assert.equal(await evaluate(`Boolean(document.querySelector(${JSON.stringify(mapSelector)} + ' .leaflet-control-attribution a[href="https://www.openstreetmap.org/copyright"]'))`), true)
-  for (let step = 0; step < 2; step++) {
-    await evaluate(`document.querySelector(${JSON.stringify(mapSelector)} + ' .leaflet-control-zoom-out').click()`)
-    await pause(400)
-  }
+  await zoomOut(2)
   await evaluate(`document.querySelector(${JSON.stringify(mapSelector)}).scrollIntoView({ block: 'center' })`)
   await evaluate(`document.querySelector(${JSON.stringify(mapSelector)}).focus()`)
   await press('ArrowLeft', 'ArrowLeft', 37)
   await pause(400)
   await click('Center on latest location')
-  await wait(`(() => {
-    const map = document.querySelector(${JSON.stringify(mapSelector)}).getBoundingClientRect()
-    const marker = document.querySelector(${JSON.stringify(markerSelector)}).getBoundingClientRect()
-    return Math.abs(marker.x + marker.width / 2 - map.x - map.width / 2) <= 2
-  })()`, 'centering without tiles')
+  await wait(markerCentered, 'centering without tiles')
   const offlineBox = await mapBox()
   const centerBefore = await evaluate('document.querySelector("[name=centerLon]").value')
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: offlineBox.x + offlineBox.width * 0.75, y: offlineBox.y + offlineBox.height / 2, button: 'left', clickCount: 1 })
