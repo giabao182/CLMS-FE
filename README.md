@@ -15,7 +15,7 @@ npm ci
 npm run dev
 ```
 
-Open the printed Vite URL using `localhost`, normally `http://localhost:5173`. Vite forwards `/auth` and `/children` to the loopback backend. Set `CLMS_API_TARGET` if the backend uses a different port. Register a fictitious parent and add a child on the overview, or register two and follow the parent repository's Demo 1 parent API handoff to seed their child profiles. The cookie session is verified when opening the overview or a child profile.
+Open the printed Vite URL using `localhost`, normally `http://localhost:5173`. Vite forwards `/auth`, `/children`, and `/notifications` to the loopback backend. Set `CLMS_API_TARGET` if the backend uses a different port. Register a fictitious parent and add a child on the overview, or register two and follow the parent repository's Demo 1 parent API handoff to seed their child profiles. The cookie session is verified when opening the overview or a child profile.
 
 Follow the [Demo 1 parent API handoff](https://github.com/DuyTuong101/clms-child-location-monitoring-system/blob/main/docs/api/demo-1-parent-api.md#prepare-and-pair-the-phone) to prepare the device and issue its single-use pairing code. Open the intended child profile, confirm the physical device, and redeem the code. The map uses the latest accepted Cloud timestamp. It keeps the point and timestamp under **Last known location** when GPS expires. If a refresh stalls, the browser ages the point using the response's server time and elapsed browser time.
 
@@ -23,7 +23,9 @@ The street map uses Leaflet with standard OpenStreetMap tiles and follows the [O
 
 On the same profile, save a circle or a four-point geofence by picking points on the map or typing coordinates, then turn monitoring on or off. For a circle, drag the center handle to move it and the edge handle to change its radius; the center and radius fields follow every drag, typing in them moves the handles, and nothing is stored until **Save allowed area**. The website checks only field formats and ranges. The backend decides whether a four-point shape is valid. The page shows the server's monitoring result and shows **Unknown** when a refresh fails or the current position expires.
 
-While the page shows **Outside allowed area**, a banner at the top of the profile names the child and gives the position and Cloud update time that opened the out-of-area alert. The banner stays the same for one outside episode, clears when the child is back inside, and is hidden whenever the result shows **Unknown**.
+While a child is outside the allowed area, an alert bar under the top bar names the child and gives the position and Cloud update time that opened the out-of-area alert, on every signed-in page. Elsewhere it reads `/notifications/alerts` every two seconds and links to the profile; on that child's profile it follows the page's status. It stays the same for one outside episode, clears when the child is back inside, and is hidden whenever the result shows **Unknown** or a refresh fails.
+
+The **Browser notifications** card on the children overview turns on notifications for the current browser. The browser asks for permission only after the click. `public/sw.js` shows each out-of-area alert as a notification that stays until closed and opens the child profile. Signing out turns them off for that browser. The backend needs the push keys described in the parent repository's [SCRUM-22 spec](https://github.com/DuyTuong101/clms-child-location-monitoring-system/blob/main/docs/specs/scrum-22-push-alerts.md); without them the card says notifications are unavailable.
 
 ```powershell
 npm run lint
@@ -39,6 +41,7 @@ node tests/smoke-scrum-18.mjs
 node tests/smoke-scrum-19.mjs
 node tests/smoke-scrum-20.mjs
 node tests/smoke-scrum-21.mjs
+node tests/smoke-scrum-22.mjs
 ```
 
 `build` typechecks the app and writes `dist/`. The browser smoke tests require a compiled backend and Chrome. Set `CLMS_TEST_CHROME` if Chrome is installed elsewhere. Each suite starts isolated loopback processes and uses a temporary SQLite database. The SCRUM-14 to SCRUM-18 suites send controlled reports through the existing Arduino webhook. Headless Chrome serves a blank tile for every OpenStreetMap request, so the suites never contact the tile servers. A deployed build needs same-origin API forwarding and an SPA fallback for UI routes.
