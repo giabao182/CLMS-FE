@@ -12,8 +12,9 @@ const through = process.argv[2] ?? 'access'
 assert(stages.includes(through))
 const reached = (stage) => stages.indexOf(through) >= stages.indexOf(stage)
 
-const savedArea = 'svg [aria-label="Saved geofence"]'
-const draftArea = 'svg [aria-label="Draft geofence"]'
+const mapSelector = '[aria-label^="Street map"]'
+const savedArea = `${mapSelector} [aria-label="Saved geofence"]`
+const draftArea = `${mapSelector} [aria-label="Draft geofence"]`
 const rejection = 'The server rejected this geofence.'
 
 await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, expireSessions, wait, waitText, go, onPage, fill, click, send }) => {
@@ -47,8 +48,8 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   const waitStatus = (expected) => wait(`document.querySelector('[aria-label="Monitoring status"]')?.innerText.trim().replace(/\\s+/g, " ") === ${JSON.stringify(expected)}`,
     `monitoring status ${expected}`)
   const pickerRect = async () => {
-    await evaluate('document.querySelector(\'button:has(> svg[aria-label^="Coordinate map"])\').scrollIntoView({ block: "center" })')
-    return evaluate('(() => { const r = document.querySelector(\'button:has(> svg[aria-label^="Coordinate map"])\').getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height } })()')
+    await evaluate(`document.querySelector(${JSON.stringify(mapSelector)}).scrollIntoView({ block: "center" })`)
+    return evaluate(`(() => { const r = document.querySelector(${JSON.stringify(mapSelector)}).getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height } })()`)
   }
   const clickMap = async (fractionX, fractionY) => {
     const rect = await pickerRect()
@@ -60,6 +61,7 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   const press = async (key, code, keyCode, text) => {
     await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: keyCode, ...(text ? { text } : {}) })
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode })
+    await new Promise((done) => setTimeout(done, 350))
   }
 
   await go('/login')
@@ -102,12 +104,13 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
       return fetchFromBrowser(path, options)
     }
   })()`)
-  await evaluate('document.querySelector(\'button:has(> svg[aria-label^="Coordinate map"])\').focus()')
+  await pickerRect()
+  await evaluate(`document.querySelector(${JSON.stringify(mapSelector)}).focus()`)
   await press('ArrowRight', 'ArrowRight', 39)
   await press('ArrowRight', 'ArrowRight', 39)
   await press('ArrowUp', 'ArrowUp', 38)
-  await waitText('Map cursor at 10.77')
-  assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), 'Coordinate map, showing the saved geofence')
+  await waitText('Map center at 10.77')
+  assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), 'Street map, showing the saved geofence')
   await press('Enter', 'Enter', 13, '\r')
   await wait(`Number(document.querySelector('[name=centerLon]').value) > 106.66`, 'keyboard pick moves the center east')
   assert(Number(await value('centerLat')) > 10.77, 'The keyboard pick moves the center north')
@@ -140,7 +143,25 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   await waitText('Next map point sets')
   for (const [x, y] of [[0.35, 0.3], [0.65, 0.3], [0.65, 0.7], [0.35, 0.7]]) await clickMap(x, y)
   await wait('document.querySelector("[name=point4Lat]").value !== ""', 'four picked points')
-  await wait(`document.querySelector(${JSON.stringify(draftArea)})?.tagName === 'polygon'`, 'closed draft polygon')
+  await wait(`document.querySelector(${JSON.stringify(draftArea)})?.getAttribute('d')?.endsWith('z')`, 'closed draft polygon')
+  const inView = (selector) => evaluate(`(() => {
+    const map = document.querySelector(${JSON.stringify(mapSelector)}).getBoundingClientRect()
+    const shape = document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect()
+    return Boolean(shape) && shape.left >= map.left && shape.right <= map.right && shape.top >= map.top && shape.bottom <= map.bottom
+      && shape.width > map.width / 4
+  })()`)
+  await click('Show world view')
+  await new Promise((done) => setTimeout(done, 600))
+  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(draftArea)}).getBoundingClientRect().width < 4`), true,
+    'The world view shrinks the draft to a point')
+  await click('Fit draft')
+  await new Promise((done) => setTimeout(done, 600))
+  assert.equal(await inView(draftArea), true, 'Fit draft frames the draft')
+  await click('Show world view')
+  await new Promise((done) => setTimeout(done, 600))
+  await click('Fit location and geofence')
+  await new Promise((done) => setTimeout(done, 600))
+  assert.equal(await inView(savedArea), true, 'Fit location and geofence frames the saved geofence')
   const points = []
   for (let index = 1; index <= 4; index++) {
     points.push({ lat: Number(await value(`point${index}Lat`)), lon: Number(await value(`point${index}Lon`)) })
