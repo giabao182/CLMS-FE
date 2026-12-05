@@ -1,4 +1,6 @@
-import type { Account, ChildLocationReport, ChildProfile, Geofence, GeofenceSnapshot, Pairing } from './types'
+import type {
+  Account, ChildLocationReport, ChildProfile, Geofence, GeofenceSnapshot, OpenAlert, Pairing, PushSubscriptionBody,
+} from './types'
 
 export class ApiError extends Error {
   readonly status: number
@@ -118,4 +120,14 @@ export const api = {
   saveGeofence: (id: string, geofence: Geofence, signal?: AbortSignal) => requestGeofence(id, '', 'PUT', geofence, signal),
   setMonitoring: (id: string, enabled: boolean, signal?: AbortSignal) =>
     requestGeofence(id, '/monitoring', 'PUT', { enabled }, signal),
+  alerts: (signal?: AbortSignal) => request<OpenAlert[]>('/notifications/alerts', 'GET', undefined, signal),
+  async pushKey(signal?: AbortSignal) {
+    const { publicKey } = await request<{ publicKey: string | null }>('/notifications/push-key', 'GET', undefined, signal)
+    return publicKey
+  },
+  registerPush: ({ endpoint, expirationTime, keys }: PushSubscriptionBody, signal?: AbortSignal) =>
+    request<void>('/notifications/subscriptions', 'PUT',
+      { endpoint, expirationTime: expirationTime ?? null, keys: { p256dh: keys.p256dh, auth: keys.auth } }, signal),
+  removePush: (endpoint: string, signal?: AbortSignal) =>
+    request<void>('/notifications/subscriptions', 'DELETE', { endpoint }, signal),
 }

@@ -83,7 +83,7 @@ export async function withDemoBrowser(run, backendEnv = {}) {
     start(process.execPath, [join(backend, 'dist/main.js')], env)
     start(process.execPath, [join(root, 'node_modules/vite/bin/vite.js'), '--host', 'localhost', '--port', String(webPort), '--strictPort'], env)
     await until(async () => {
-      try { return (await fetch(apiOrigin)).ok && (await fetch(origin)).ok } catch { return false }
+      try { return (await fetch(`${apiOrigin}/health`)).ok && (await fetch(origin)).ok } catch { return false }
     }, 'local backend and frontend')
 
     start(chrome, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
@@ -106,6 +106,7 @@ export async function withDemoBrowser(run, backendEnv = {}) {
     const pending = new Map()
     let sequence = 0
     const tiles = { png: blankTile(), requests: [], failing: false, fail(value) { this.failing = value } }
+    const events = []
     socket.addEventListener('message', ({ data }) => {
       const message = JSON.parse(data)
       if (message.method === 'Fetch.requestPaused') {
@@ -117,6 +118,7 @@ export async function withDemoBrowser(run, backendEnv = {}) {
             responseHeaders: [{ name: 'Content-Type', value: 'image/png' }, { name: 'Access-Control-Allow-Origin', value: '*' }] } }))
         return
       }
+      if (message.method) events.push(message)
       const command = pending.get(message.id)
       if (!command) return
       pending.delete(message.id)
@@ -124,14 +126,14 @@ export async function withDemoBrowser(run, backendEnv = {}) {
       if (message.error) command.reject(new Error(message.error.message))
       else command.done(message.result)
     })
-    const send = (method, params = {}) => new Promise((done, reject) => {
+    const send = (method, params = {}, sessionId) => new Promise((done, reject) => {
       const id = ++sequence
       const timer = setTimeout(() => {
         pending.delete(id)
         reject(new Error(`Chrome command timed out: ${method}`))
       }, 5000)
       pending.set(id, { done, reject, timer })
-      socket.send(JSON.stringify({ id, method, params }))
+      socket.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }))
     })
     const evaluate = async (expression) => {
       const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, userGesture: true })
@@ -169,7 +171,7 @@ export async function withDemoBrowser(run, backendEnv = {}) {
     await send('Page.enable')
     await send('Network.enable')
     await send('Fetch.enable', { patterns: [{ urlPattern: '*openstreetmap.org/*', requestStage: 'Request' }] })
-    await run({ tiles, apiOrigin, backend, origin, runCli, expireSessions, send, evaluate, until, wait, hasText, waitText, go, onPage, back, fill, click })
+    await run({ tiles, events, databasePath, apiOrigin, backend, origin, runCli, expireSessions, send, evaluate, until, wait, hasText, waitText, go, onPage, back, fill, click })
   } finally {
     socket?.close()
     for (const child of processes.reverse()) child.kill()

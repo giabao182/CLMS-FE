@@ -26,7 +26,7 @@ Token values live only in [`src/styles/tokens.css`](../../src/styles/tokens.css)
 | Focus | `--focus-ring`, `--focus-offset` | Every focusable element shows the ring on `:focus-visible`, including the map and its controls. |
 | Motion | `--duration-fast`, `--ease-out` | Transition colour and border only. Under `prefers-reduced-motion` the duration drops to 0 and the map turns off Leaflet's zoom, fade, and pan animations. |
 | Layout | `--control-height`, `--checkbox-size`, `--brand-mark-size`, `--content-width`, `--form-width`, `--measure`, `--header-text-min`, `--card-min-width`, `--account-width`, `--map-height`, `--map-height-compact`, `--topbar-height` | Controls, including map zoom buttons, are at least 44 px tall. Descriptions stay within `--measure`. |
-| Layers | `--z-map-overlay`, `--z-skip-link` | The crosshair sits above map tiles; the skip link sits above everything. |
+| Layers | `--z-map-overlay`, `--z-alert-bar`, `--z-skip-link` | The crosshair sits above map tiles; the alert bar sits above page content and the map; the skip link sits above everything. |
 
 Breakpoints: below 640 px padding and type tighten and coordinate fields stack, and from 1024 px the child profile uses two columns. The overview grid fills as many columns of at least `--card-min-width` as fit. CSS custom properties cannot hold media queries, so these two widths are written in the stylesheets.
 
@@ -40,16 +40,16 @@ Shared components live in `src/components` and own their CSS modules. Feature co
 | `Card` | The surface for every region and setup task. The page supplies its heading. |
 | `Input`, `Select`, `Checkbox` | `Input` and `Select` share the `Field` wrapper. Every field has a visible label. Hints and errors are linked through `aria-describedby`. Errors carry an icon and the outside colour. |
 | `StatusBadge` | Location: Inside (check icon), Outside (warning triangle), Unknown (question icon, dashed border). Monitoring: on (play icon), off (pause icon, dashed border). |
-| `Notice` | Page and form messages: `info`, `success`, `warning`, and `danger`, each with its own icon and a left accent border. The out-of-area banner is a `danger` notice with a title. |
+| `Notice` | Page and form messages: `info`, `success`, `warning`, and `danger`, each with its own icon and a left accent border. An out-of-area alert is a `danger` notice with a title; the alert bar stacks one per child. |
 | `PageHeader` | The page title, a one-line description, and an optional action. |
 | `Brand` | The CLMS mark and name, linking to the overview. |
 
 ## Layouts
 
 - **Account pages** (sign in, sign up, page not found): the brand above one centred card holding the Sign in and Sign up tabs and the page, at every width.
-- **App pages**: a top bar with the brand and Sign out, then the content, up to `--content-width` wide.
-- **Overview**: a responsive grid of child profile cards.
-- **Child profile**: the out-of-area banner, then the status, the map, and Set up (allowed area, paired device, profile name). Below 1024 px these stack in that order. From 1024 px the map takes a left column that stays in view while the page scrolls, and the status card and Set up fill the right column.
+- **App pages**: a top bar with the brand and Sign out, then the alert bar while any child is outside the allowed area, then the content, up to `--content-width` wide. The alert bar sticks to the top of the viewport above the map (`--z-alert-bar`).
+- **Overview**: a responsive grid of child profile cards, then the Browser notifications card.
+- **Child profile**: the alert bar, then the status, the map, and Set up (allowed area, paired device, profile name). Below 1024 px these stack in that order. From 1024 px the map takes a left column that stays in view while the page scrolls, and the status card and Set up fill the right column.
 
 ## Map
 
@@ -66,7 +66,7 @@ Leaflet keeps its behaviour. The canvas, the zoom and attribution controls, the 
 ## Pre-delivery checklist
 
 - Pages use shared components and tokens only.
-- No horizontal scroll at 390 px; the child profile shows the banner, status, and map in the first viewport at 390 px and 1280 px.
+- No horizontal scroll at 390 px; the child profile shows the alert bar, status, and map in the first viewport at 390 px and 1280 px.
 - Tabbing shows the focus ring on every control.
 - Each status is readable without colour.
 - `node --test tests/demo-1.test.mjs` and `node tests/smoke-scrum-19.mjs` pass.

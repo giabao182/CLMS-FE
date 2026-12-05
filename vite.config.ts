@@ -13,6 +13,7 @@ export default defineConfig({
     proxy: {
       '^/auth(?:[/?]|$)': parentApi,
       '^/children(?:[/?]|$)': parentApi,
+      '^/notifications(?:[/?]|$)': parentApi,
     },
   },
 })

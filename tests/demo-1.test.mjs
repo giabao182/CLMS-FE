@@ -12,6 +12,8 @@ import { draftFromGeofence, draftOverlay, dragCircleCenter, dragCircleEdge, pars
 import { excludedIn } from './parent-facing.mjs'
 import { contrast, namedColour, nonTextPairs, rawColour, readTokens, textPairs, tokenFile } from './design-tokens.mjs'
 import { monitoringFailureText, rejectedGeofence, saveFailureText } from '../src/features/geofences/geofenceMessages.ts'
+import { visibleAlerts } from '../src/features/alerts/openAlerts.ts'
+import { mergeAlerts } from '../src/features/alerts/profileAlert.ts'
 
 const childA = { id: 'a', displayName: 'Demo Child A' }
 const childB = { id: 'b', displayName: 'Demo Child B' }
@@ -150,6 +152,51 @@ test('the parent API keeps an out-of-area alert for the requested child and disc
   } finally {
     globalThis.fetch = originalFetch
   }
+})
+
+test('open alerts and browser notifications use the parent API and send only the subscription fields', async () => {
+  const originalFetch = globalThis.fetch
+  const requests = []
+  const openAlert = { id: 'alert', childId: 'a', childName: 'Demo Child A', location: { lat: 1, lon: 2, updatedAt: '2026-01-01T00:00:00.000Z' } }
+  globalThis.fetch = async (path, options) => {
+    requests.push({ path, ...options })
+    if (path === '/notifications/alerts') return Response.json([openAlert])
+    if (path === '/notifications/push-key') return Response.json({ publicKey: 'key' })
+    return new Response(null, { status: 204 })
+  }
+  const subscription = { endpoint: 'https://fcm.googleapis.com/fcm/send/a', expirationTime: null, keys: { p256dh: 'p', auth: 'a' } }
+  try {
+    assert.deepEqual(await api.alerts(), [openAlert])
+    assert.equal(await api.pushKey(), 'key')
+    assert.equal(await api.registerPush({ ...subscription, extra: true }), undefined)
+    assert.equal(await api.removePush(subscription.endpoint), undefined)
+    assert.deepEqual(requests.map(({ path, method }) => ({ path, method })), [
+      { path: '/notifications/alerts', method: 'GET' },
+      { path: '/notifications/push-key', method: 'GET' },
+      { path: '/notifications/subscriptions', method: 'PUT' },
+      { path: '/notifications/subscriptions', method: 'DELETE' },
+    ])
+    assert.deepEqual(JSON.parse(requests[2].body), subscription)
+    assert.deepEqual(JSON.parse(requests[3].body), { endpoint: subscription.endpoint })
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('the alert bar shows alerts only while the last successful read is under five seconds old', () => {
+  const alerts = [{ id: 'alert', childId: 'a', childName: 'Demo Child A', location: { lat: 1, lon: 2, updatedAt: '2026-01-01T00:00:00.000Z' } }]
+  assert.deepEqual(visibleAlerts(null, 1000), [])
+  assert.deepEqual(visibleAlerts({ alerts, readAt: 1000 }, 6000), alerts)
+  assert.deepEqual(visibleAlerts({ alerts, readAt: 1000 }, 6001), [])
+})
+
+test('an open child profile decides its own alert in the alert bar', () => {
+  const alertFor = (childId, childName, id = childId) => ({ id, childId, childName, location: { lat: 1, lon: 2, updatedAt: '2026-01-01T00:00:00.000Z' } })
+  const polled = [alertFor('b', 'Bao'), alertFor('a', 'An')]
+  assert.deepEqual(mergeAlerts(polled, null), polled)
+  assert.deepEqual(mergeAlerts(polled, { childId: 'a', alert: null }), [alertFor('b', 'Bao')])
+  assert.deepEqual(mergeAlerts([alertFor('b', 'Bao')], { childId: 'a', alert: alertFor('a', 'An', 'new') }),
+    [alertFor('a', 'An', 'new'), alertFor('b', 'Bao')])
 })
 
 test('a protected 401 from a geofence write expires the session', async () => {

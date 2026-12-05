@@ -31,6 +31,6 @@
     align-items: start;
   }
 
-  .map { position: sticky; top: var(--space-4); }
+  .map { position: sticky; top: calc(var(--space-4) + var(--alert-bar-offset, 0px)); }
   .setup > h2 { margin-top: var(--space-2); }
 }
