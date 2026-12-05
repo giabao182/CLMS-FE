@@ -21,7 +21,7 @@ Follow the [Demo 1 parent API handoff](https://github.com/DuyTuong101/clms-child
 
 The street map uses Leaflet with standard OpenStreetMap tiles and follows the [OSMF tile usage policy](https://operations.osmfoundation.org/policies/tiles/). It frames the position and saved geofence once, then moves only when the parent pans, zooms, or uses **Center on latest location**. Set `VITE_CLMS_TILE_URL` at build time to load tiles from another provider. Tile requests reveal the viewed area to the tile server, so a production deployment needs a contracted or self-hosted tile provider.
 
-On the same profile, save a circle or a four-point geofence by picking points on the map or typing coordinates, then turn monitoring on or off. The website checks only field formats and ranges. The backend decides whether a four-point shape is valid. The page shows the server's monitoring result and shows **Unknown** when a refresh fails or the current position expires.
+On the same profile, save a circle or a four-point geofence by picking points on the map or typing coordinates, then turn monitoring on or off. For a circle, drag the center handle to move it and the edge handle to change its radius; the center and radius fields follow every drag, typing in them moves the handles, and nothing is stored until **Save allowed area**. The website checks only field formats and ranges. The backend decides whether a four-point shape is valid. The page shows the server's monitoring result and shows **Unknown** when a refresh fails or the current position expires.
 
 While the page shows **Outside allowed area**, a banner at the top of the profile names the child and gives the position and Cloud update time that opened the out-of-area alert. The banner stays the same for one outside episode, clears when the child is back inside, and is hidden whenever the result shows **Unknown**.
 
@@ -37,6 +37,7 @@ node tests/smoke-scrum-16.mjs
 node tests/smoke-scrum-17.mjs
 node tests/smoke-scrum-18.mjs
 node tests/smoke-scrum-19.mjs
+node tests/smoke-scrum-20.mjs
 ```
 
 `build` typechecks the app and writes `dist/`. The browser smoke tests require a compiled backend and Chrome. Set `CLMS_TEST_CHROME` if Chrome is installed elsewhere. Each suite starts isolated loopback processes and uses a temporary SQLite database. The SCRUM-14 to SCRUM-18 suites send controlled reports through the existing Arduino webhook. Headless Chrome serves a blank tile for every OpenStreetMap request, so the suites never contact the tile servers. A deployed build needs same-origin API forwarding and an SPA fallback for UI routes.

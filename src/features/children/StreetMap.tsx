@@ -1,10 +1,10 @@
 import 'leaflet/dist/leaflet.css'
-import type { LatLng, LeafletEvent, Map as LeafletMap, Path } from 'leaflet'
+import { divIcon, type LatLng, type LeafletEvent, type Map as LeafletMap, type Marker as LeafletMarker, type Path } from 'leaflet'
 import { useEffect, useId, useRef, useState } from 'react'
-import { CircleMarker, MapContainer, Polygon, Polyline, TileLayer, Tooltip, useMapEvents } from 'react-leaflet'
+import { CircleMarker, MapContainer, Marker, Polygon, Polyline, TileLayer, Tooltip, useMapEvents } from 'react-leaflet'
 import { Button } from '../../components/ui/Button'
 import type { Coordinates } from '../../shared/api/types'
-import { wrapLongitude } from '../../shared/geofenceGeometry'
+import { edgeHandle, handleBearing, wrapLongitude } from '../../shared/geofenceGeometry'
 import { centerTarget, initialView, mapPath, mapPoint, markerLabel, tileSettings, type MapView } from '../../shared/streetMapView'
 import type { DraftOverlay } from '../geofences/geofenceDraft'
 import styles from './StreetMap.module.css'
@@ -14,6 +14,39 @@ const toLatLng = ({ lat, lon }: Coordinates): [number, number] => [lat, lon]
 const fromLatLng = ({ lat, lng }: LatLng): Coordinates => ({ lat, lon: wrapLongitude(lng) })
 const labelled = (name: string) => ({ add: (event: LeafletEvent) => (event.target as Path).getElement()?.setAttribute('aria-label', name) })
 const doubleClickWindowMs = 250
+const handleIcon = (name: 'center' | 'edge') => divIcon({
+  className: `${styles.handle} ${name === 'center' ? styles.centerHandle : styles.edgeHandle}`,
+  html: `<span data-handle="${name}"></span>`,
+  iconSize: [44, 44],
+})
+const handleIcons = { center: handleIcon('center'), edge: handleIcon('edge') }
+const hidden = { add: (event: LeafletEvent) => (event.target as LeafletMarker).getElement()?.setAttribute('aria-hidden', 'true') }
+
+export interface CircleEditing {
+  center: Coordinates
+  radiusMeters: number
+  revision: number
+  onMoveCenter: (point: Coordinates) => void
+  onMoveEdge: (point: Coordinates) => void
+}
+
+function CircleHandles({ circle, reference, disabled }: { circle: CircleEditing; reference?: number; disabled: boolean }) {
+  const [bearing, setBearing] = useState(90)
+  const { center, radiusMeters, onMoveCenter, onMoveEdge } = circle
+  const position = (point: Coordinates) => toLatLng(mapPoint(point, reference))
+  const dragged = (event: LeafletEvent) => fromLatLng((event.target as LeafletMarker).getLatLng())
+  const moveEdge = (event: LeafletEvent) => {
+    const point = dragged(event)
+    setBearing(handleBearing(center, point))
+    onMoveEdge(point)
+  }
+  return <>
+    <Marker position={position(center)} icon={handleIcons.center} draggable={!disabled} keyboard={false} autoPan={false}
+      eventHandlers={{ ...hidden, drag: (event) => onMoveCenter(dragged(event)) }} />
+    <Marker position={position(edgeHandle(center, radiusMeters, bearing))} icon={handleIcons.edge} draggable={!disabled}
+      keyboard={false} autoPan={false} eventHandlers={{ ...hidden, drag: moveEdge }} />
+  </>
+}
 const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 function showView(map: LeafletMap, view: MapView) {
@@ -43,12 +76,13 @@ function MapEvents({ onPick, onCenter }: { onPick: (point: Coordinates) => void;
   return null
 }
 
-export function StreetMap({ location, fresh, ready, savedArea = null, draft = null, onPick, disabled = false }: {
+export function StreetMap({ location, fresh, ready, savedArea = null, draft = null, circle = null, onPick, disabled = false }: {
   location: Coordinates | null
   fresh: boolean
   ready: boolean
   savedArea?: Coordinates[] | null
   draft?: DraftOverlay | null
+  circle?: CircleEditing | null
   onPick?: (point: Coordinates) => void
   disabled?: boolean
 }) {
@@ -106,13 +140,14 @@ export function StreetMap({ location, fresh, ready, savedArea = null, draft = nu
         </CircleMarker>)}
         {location && <CircleMarker key={label} center={toLatLng(mapPoint(location, reference))} radius={10} eventHandlers={labelled(`${label} marker`)}
           pathOptions={{ className: fresh ? styles.currentMarker : styles.lastKnownMarker, weight: 3, interactive: false }} />}
+        {circle && <CircleHandles key={circle.revision} circle={circle} reference={reference} disabled={disabled} />}
         {onPick && <MapEvents onPick={pick} onCenter={setCenterText} />}
       </MapContainer>
       {onPick && <span className={styles.crosshair} aria-hidden="true" />}
     </div>
     {onPick && <>
       <p id={instructions} className="muted">
-        Click the map to set the selected point of the allowed area, or focus the map, move it with the arrow keys, and press Enter to set the point under the center crosshair.
+        Click the map to set the selected point of the allowed area, or focus the map, move it with the arrow keys, and press Enter to set the point under the center crosshair. For a circle, drag the center handle to move it and the edge handle to change its radius, or type exact values in the fields.
       </p>
       <p className="muted" aria-live="polite">{centerText}</p>
     </>}

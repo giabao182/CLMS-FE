@@ -2,10 +2,10 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { Card } from '../../components/ui/Card'
 import { Notice } from '../../components/ui/Notice'
 import { api, ApiError } from '../../shared/api/client'
-import type { ActiveAlert, Geofence, GeofenceSnapshot } from '../../shared/api/types'
+import type { ActiveAlert, Coordinates, Geofence, GeofenceSnapshot } from '../../shared/api/types'
 import { geofenceBoundary } from '../../shared/geofenceGeometry'
 import { GeofenceEditor } from '../geofences/GeofenceEditor'
-import { draftFromGeofence, draftOverlay, parseDraft, pickDraftPoint, type GeofenceDraft } from '../geofences/geofenceDraft'
+import { draftFromGeofence, draftOverlay, dragCircleCenter, dragCircleEdge, parseDraft, pickDraftPoint, type GeofenceDraft } from '../geofences/geofenceDraft'
 import { monitoringFailureText, saveFailureText } from '../geofences/geofenceMessages'
 import { MonitoringControl } from '../geofences/MonitoringControl'
 import { monitoringView } from '../geofences/monitoringView'
@@ -19,10 +19,11 @@ interface EditorState {
   savedKey: string
   draft: GeofenceDraft
   dirty: boolean
+  revision: number
 }
 
-const editorFor = (geofence: Geofence | null): EditorState =>
-  ({ savedKey: JSON.stringify(geofence), draft: draftFromGeofence(geofence), dirty: false })
+const editorFor = (geofence: Geofence | null, revision = 0): EditorState =>
+  ({ savedKey: JSON.stringify(geofence), draft: draftFromGeofence(geofence), dirty: false, revision })
 
 export function ChildMonitoring({ childId, paired, setup, onUnavailable, onAlertChange }: {
   childId: string
@@ -47,7 +48,7 @@ export function ChildMonitoring({ childId, paired, setup, onUnavailable, onAlert
   const pendingWrite = useRef<AbortController | null>(null)
 
   const savedKey = JSON.stringify(saved)
-  if (!editor.dirty && editor.savedKey !== savedKey) setEditor(editorFor(saved))
+  if (!editor.dirty && editor.savedKey !== savedKey) setEditor(editorFor(saved, editor.revision + 1))
 
   useEffect(() => () => {
     pendingWrite.current?.abort()
@@ -83,16 +84,17 @@ export function ChildMonitoring({ childId, paired, setup, onUnavailable, onAlert
   }
 
   const resetEditor = (geofence: Geofence | null) => {
-    setEditor(editorFor(geofence))
+    setEditor((current) => editorFor(geofence, current.revision + 1))
     setEditorError('')
     setNotice('')
   }
 
-  const edit = (draft: GeofenceDraft) => {
-    setEditor((current) => ({ ...current, draft, dirty: true }))
+  const editWith = (change: (draft: GeofenceDraft) => GeofenceDraft) => {
+    setEditor((current) => ({ ...current, draft: change(current.draft), dirty: true }))
     setEditorError('')
     setNotice('')
   }
+  const edit = (draft: GeofenceDraft) => editWith(() => draft)
 
   const save = async () => {
     const parsed = parseDraft(editor.draft)
@@ -117,6 +119,14 @@ export function ChildMonitoring({ childId, paired, setup, onUnavailable, onAlert
 
   const overlay = editor.dirty ? draftOverlay(editor.draft) : null
   const savedArea = saved ? geofenceBoundary(saved) : null
+  const parsedCircle = editor.draft.type === 'CIRCLE' ? parseDraft(editor.draft).geofence : undefined
+  const circle = parsedCircle?.type === 'CIRCLE' ? {
+    center: parsedCircle.center,
+    radiusMeters: parsedCircle.radiusMeters,
+    revision: editor.revision,
+    onMoveCenter: (point: Coordinates) => editWith((draft) => dragCircleCenter(draft, point)),
+    onMoveEdge: (point: Coordinates) => editWith((draft) => dragCircleEdge(draft, point)),
+  } : null
 
   const locationDetails = <>
     {locationFeed.failed && <Notice tone="warning" role="alert">Location could not be refreshed. Retrying…</Notice>}
@@ -148,9 +158,9 @@ export function ChildMonitoring({ childId, paired, setup, onUnavailable, onAlert
     <Card className={styles.map}>
       <section aria-labelledby={mapHeading} className={styles.region}>
         <h2 id={mapHeading}>Location map</h2>
-        <StreetMap location={location} fresh={fresh} savedArea={savedArea} draft={overlay}
+        <StreetMap location={location} fresh={fresh} savedArea={savedArea} draft={overlay} circle={circle}
           ready={Boolean(snapshot) && (!paired || Boolean(locationFeed.report) || locationFeed.failed)}
-          disabled={!snapshot || writing} onPick={(point) => edit(pickDraftPoint(editor.draft, point))} />
+          disabled={!snapshot || writing} onPick={(point) => editWith((draft) => pickDraftPoint(draft, point))} />
       </section>
     </Card>
     <section aria-labelledby={setupHeading} className={styles.setup}>

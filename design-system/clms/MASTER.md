@@ -19,7 +19,7 @@ Token values live only in [`src/styles/tokens.css`](../../src/styles/tokens.css)
 | Neutrals | `--color-background`, `--color-surface`, `--color-surface-muted`, `--color-text`, `--color-text-muted`, `--color-border`, `--color-control-border` | `--color-border` is decorative. Inputs, secondary buttons, and map controls use `--color-control-border`. |
 | Status | `--color-inside`, `--color-outside`, `--color-unknown`, `--color-off`, `--color-info`, each with a `-soft` background | Use only for the matching state. Pair every status colour with its icon and text. |
 | Disabled | `--color-disabled`, `--color-disabled-text` | Disabled controls keep readable text. |
-| Map | `--color-map-canvas`, `--color-map-marker-stale`, `--area-fill-opacity`, `--crosshair-size` | The canvas shows behind loading tiles. The stale marker marks a last known location. Allowed areas are filled at `--area-fill-opacity`. |
+| Map | `--color-map-canvas`, `--color-map-marker-stale`, `--area-fill-opacity`, `--crosshair-size`, `--map-handle-size` | The canvas shows behind loading tiles. The stale marker marks a last known location. Allowed areas are filled at `--area-fill-opacity`. Circle handles draw a `--map-handle-size` dot inside a 44 px hit area. |
 | Type | `--font-sans`, `--text-xs` to `--text-3xl`, `--leading-*`, `--tracking-*`, `--weight-*`, `--underline-offset` | Inter Variable, self-hosted from `@fontsource-variable/inter`. Body text is 16 px at line height 1.5. Page titles use `--text-3xl` (`--text-2xl` below 640 px), region titles and overview card names `--text-xl`, notice titles `--text-lg`, and Set up card titles `--text-base`. |
 | Space | `--space-1` to `--space-16` | 4 px scale. Cards pad `--space-6` (`--space-4` below 640 px); stacked regions are `--space-4` apart. |
 | Shape | `--radius-sm`, `--radius-md`, `--radius-lg`, `--shadow-sm`, `--border-width`, `--border-width-strong`, `--accent-width` | Badges use the small radius, controls the medium one, cards the large one. Cards, map controls, and map labels carry the one shadow, `--shadow-sm`. Invalid fields and the active tab use the strong border; notices use the accent border. |
@@ -53,7 +53,7 @@ Shared components live in `src/components` and own their CSS modules. Feature co
 
 ## Map
 
-Leaflet keeps its behaviour. The canvas, the zoom and attribution controls, the saved and draft areas, the markers, the draft point labels, and the keyboard crosshair take their colours, radii, and focus ring from tokens.
+Leaflet keeps its behaviour. The canvas, the zoom and attribution controls, the saved and draft areas, the markers, the draft point labels, the circle handles, and the keyboard crosshair take their colours, radii, and focus ring from tokens. The center handle is a surface dot with a primary ring and the edge handle a filled primary dot. Handles serve pointer and touch only; keyboard users shape the circle through its fields.
 
 ## Rules
 

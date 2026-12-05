@@ -48,6 +48,19 @@
 .draftArea { fill: none; stroke: var(--color-primary-hover); }
 .draftPoint { fill: var(--color-primary-hover); fill-opacity: 1; stroke: var(--color-surface); }
 
+.handle { display: grid; place-items: center; }
+.centerHandle { cursor: move; }
+.edgeHandle { cursor: grab; }
+.handle span {
+  width: var(--map-handle-size);
+  height: var(--map-handle-size);
+  border: var(--border-width-strong) solid var(--color-primary-hover);
+  border-radius: 50%;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+.edgeHandle span { background: var(--color-primary-hover); border-color: var(--color-surface); }
+
 .draftLabel {
   color: var(--color-text);
   background: var(--color-surface);
