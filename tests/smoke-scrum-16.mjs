@@ -233,10 +233,10 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
     const node = document.querySelector(${banner})
     const rect = node.getBoundingClientRect()
     return {
-      scrolled: scrollY, afterHeader: Boolean(node.previousElementSibling?.querySelector('h1')),
+      scrolled: scrollY, inAlertBar: Boolean(node.closest('[aria-label="Out-of-area alerts"]')),
       visible: rect.top >= 0 && rect.bottom <= innerHeight, overflow: document.documentElement.scrollWidth > innerWidth,
     }
-  })()`), { scrolled: 0, afterHeader: true, visible: true, overflow: false })
+  })()`), { scrolled: 0, inAlertBar: true, visible: true, overflow: false })
   await send('Emulation.clearDeviceMetricsOverride')
   await assertNoReassurance()
   await assertFramesAgree()
