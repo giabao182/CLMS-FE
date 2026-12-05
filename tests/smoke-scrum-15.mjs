@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { withDemoBrowser } from './demo-browser.mjs'
+import { gpsMovePacer, withDemoBrowser } from './demo-browser.mjs'
 
 const deviceId = randomUUID()
 const thingId = randomUUID()
@@ -240,7 +240,9 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   await click('Pair device')
   await waitText('Device paired.')
   const fixture = JSON.parse(await readFile(join(backend, 'test/fixtures/arduino-gps-webhook.json'), 'utf8'))
+  const paceGpsMove = gpsMovePacer()
   const reportGps = async (lat, lon) => {
+    await paceGpsMove(lat, lon)
     const updatedAt = new Date(Date.now() - 20).toISOString()
     const payload = { ...fixture, event_id: randomUUID(), device_id: deviceId, thing_id: thingId,
       values: fixture.values.map((item) => item.name === 'Gps' ? { ...item, value: { lat, lon }, updated_at: updatedAt } : item) }
