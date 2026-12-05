@@ -1,15 +1,29 @@
 import type {
   Account, ChildLocationReport, ChildProfile, Geofence, GeofenceSnapshot, OpenAlert, Pairing, PushSubscriptionBody,
+  SecondFactorProof, SecondFactorRequired, TwoStepSetup, TwoStepStatus,
 } from './types'
 
 export class ApiError extends Error {
   readonly status: number
+  readonly retryAfterSeconds: number | null
 
-  constructor(status: number) {
+  constructor(status: number, retryAfterSeconds: number | null = null) {
     super(`API request failed (${status})`)
     this.name = 'ApiError'
     this.status = status
+    this.retryAfterSeconds = retryAfterSeconds
   }
+}
+
+function retryAfter(response: Response): number | null {
+  const value = response.headers.get('Retry-After') ?? ''
+  return /^[0-9]+$/.test(value) ? Number(value) : null
+}
+
+function waitText({ retryAfterSeconds }: ApiError): string {
+  if (retryAfterSeconds === null) return 'Too many attempts. Wait a few minutes and try again.'
+  const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60))
+  return `Too many attempts. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`
 }
 
 export function errorText(error: unknown): string {
@@ -20,6 +34,7 @@ export function errorText(error: unknown): string {
       403: 'This change was not allowed. Reload the page and try again.',
       404: 'This child profile is unavailable for your account.',
     }
+    if (error.status === 429) return waitText(error)
     return messages[error.status] ?? 'Something went wrong. Please try again.'
   }
   return 'Cannot connect to CLMS. Check your internet connection and try again.'
@@ -46,7 +61,7 @@ async function requestResponse(
     if (response.status === 401 && protectedRequest && !signal?.aborted && requestEpoch === authEpoch) {
       window.dispatchEvent(new Event('clms-session-expired'))
     }
-    throw new ApiError(response.status)
+    throw new ApiError(response.status, retryAfter(response))
   }
   return response
 }
@@ -76,12 +91,30 @@ async function requestGeofence(id: string, path: string, method: 'GET' | 'PUT', 
 export const api = {
   register: (email: string, password: string, signal?: AbortSignal) =>
     request<Account>('/auth/register', 'POST', { email, password }, signal, false),
-  async login(email: string, password: string, signal?: AbortSignal): Promise<Account> {
-    const account = await request<Account>('/auth/login', 'POST', { email, password }, signal, false)
+  async login(email: string, password: string, signal?: AbortSignal): Promise<Account | SecondFactorRequired> {
+    const result = await request<Account | SecondFactorRequired>('/auth/login', 'POST', { email, password }, signal, false)
+    authEpoch++
+    window.dispatchEvent(new Event('clms-session-changed'))
+    return result
+  },
+  async secondFactor(proof: SecondFactorProof, signal?: AbortSignal): Promise<Account> {
+    const body = 'code' in proof ? { code: proof.code } : { recoveryCode: proof.recoveryCode }
+    const account = await request<Account>('/auth/second-factor', 'POST', body, signal, false)
     authEpoch++
     window.dispatchEvent(new Event('clms-session-changed'))
     return account
   },
+  twoStep: (signal?: AbortSignal) => request<TwoStepStatus>('/auth/two-step', 'GET', undefined, signal),
+  startTwoStep: (signal?: AbortSignal) => request<TwoStepSetup>('/auth/two-step/enrollment', 'POST', undefined, signal),
+  async confirmTwoStep(code: string, signal?: AbortSignal): Promise<string[]> {
+    authEpoch++
+    const { recoveryCodes } = await request<{ recoveryCodes: string[] }>('/auth/two-step/confirmation', 'POST', { code }, signal)
+    authEpoch++
+    return recoveryCodes
+  },
+  turnOffTwoStep: (password: string, proof: SecondFactorProof, signal?: AbortSignal) =>
+    request<void>('/auth/two-step', 'DELETE',
+      'code' in proof ? { password, code: proof.code } : { password, recoveryCode: proof.recoveryCode }, signal),
   async logout(): Promise<void> {
     try {
       await request<void>('/auth/logout', 'POST')

@@ -5,6 +5,19 @@ export interface Account {
   email: string
 }
 
+export interface SecondFactorRequired {
+  secondFactorRequired: true
+}
+
+export type SecondFactorProof = { code: string } | { recoveryCode: string }
+
+export type TwoStepStatus = { enabled: false } | { enabled: true; recoveryCodesLeft: number }
+
+export interface TwoStepSetup {
+  secret: string
+  uri: string
+}
+
 export interface ChildProfile {
   id: string
   displayName: string
