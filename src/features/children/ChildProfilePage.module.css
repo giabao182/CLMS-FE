@@ -1,75 +1,38 @@
-.heading h1 {
-  overflow-wrap: anywhere;
-}
-
-.profileSections {
+.layout {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'status' 'map' 'setup';
 }
 
-.form {
+.status { grid-area: status; }
+.map { grid-area: map; }
+.setup { grid-area: setup; display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
+.setup > h2 { margin-top: var(--space-4); }
+.region { display: grid; gap: var(--space-4); min-width: 0; }
+.location { display: grid; gap: var(--space-1); }
+.form { display: grid; gap: var(--space-4); max-width: var(--form-width); }
+.form > button { justify-self: start; }
+
+.pairingDetails {
   display: grid;
-  gap: 16px;
-  max-width: 32rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2) var(--space-6);
+  font-size: var(--text-sm);
 }
 
-.form button {
-  justify-self: start;
-}
+.pairingDetails dt { color: var(--color-text-muted); }
+.pairingDetails dd { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
 
-.form label, .pairingDetails dd {
-  overflow-wrap: anywhere;
-}
+.banner { margin-bottom: var(--space-4); }
 
-.streetMap {
-  display: grid;
-  gap: 8px;
-  max-width: 48rem;
-  margin-block: 1rem;
-}
+@media (min-width: 1024px) {
+  .layout {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    grid-template-areas: 'map status' 'map setup';
+    align-items: start;
+  }
 
-.mapFrame {
-  position: relative;
-}
-
-.mapCanvas {
-  height: 360px;
-  border-radius: 12px;
-  background: var(--primary-soft);
-}
-
-.mapCanvas[aria-disabled] { cursor: default; }
-
-.currentMarker { fill: var(--primary); fill-opacity: 1; stroke: var(--surface); }
-.lastKnownMarker { fill: var(--muted); fill-opacity: 1; stroke: var(--surface); }
-.savedArea { fill: var(--primary); fill-opacity: 0.18; stroke: var(--primary); }
-.draftArea { fill: none; stroke: var(--primary-hover); }
-.draftPoint { fill: var(--primary-hover); fill-opacity: 1; stroke: var(--surface); }
-.draftLabel { font-weight: 700; }
-
-.crosshair {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  z-index: 500;
-  width: 28px;
-  height: 28px;
-  translate: -50% -50%;
-  visibility: hidden;
-  pointer-events: none;
-  background:
-    linear-gradient(var(--text), var(--text)) center / 2px 100% no-repeat,
-    linear-gradient(var(--text), var(--text)) center / 100% 2px no-repeat;
-}
-
-.mapFrame:has(:global(.leaflet-container):focus-visible) .crosshair { visibility: visible; }
-
-@media (max-width: 480px) {
-  .mapCanvas { height: 300px; }
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  .map { position: sticky; top: var(--space-4); }
+  .setup > h2 { margin-top: var(--space-2); }
 }

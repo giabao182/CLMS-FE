@@ -5,6 +5,8 @@ import { useSession } from '../../shared/sessionContext'
 import { PageHeader } from '../../components/PageHeader'
 import { Input } from '../../components/ui/Input'
 import { Button } from '../../components/ui/Button'
+import { Checkbox } from '../../components/ui/Checkbox'
+import { Notice } from '../../components/ui/Notice'
 import styles from './AccountForm.module.css'
 import { emailError } from './emailValidation'
 
@@ -71,17 +73,17 @@ export function AccountForm({ register = false }: { register?: boolean }) {
 
   return <>
     <PageHeader title={register ? 'Sign up' : 'Sign in'} description={register ? 'Create your parent account.' : 'Access your parent workspace.'} />
-    {location.state?.signInRequired && !createdEmail && <p role="status">Please sign in to continue. Your session may have expired.</p>}
-    {createdEmail ? <div role="status">
-      <h2 ref={resultHeading} tabIndex={-1}>Account created</h2>
+    {location.state?.signInRequired && !createdEmail && <Notice tone="info" role="status">Please sign in to continue. Your session may have expired.</Notice>}
+    {createdEmail ? <Notice tone="success" role="status">
+      <h2 ref={resultHeading} tabIndex={-1} className={styles.result}>Account created</h2>
       <p>Sign in with {createdEmail}.</p>
       <Link to="/login">Sign in</Link>
-    </div> : <AuthForm onSubmit={submit} aria-busy={busy}>
-      {error && <p role="alert" className="field-error">{error}</p>}
+    </Notice> : <AuthForm onSubmit={submit} aria-busy={busy}>
+      {error && <Notice tone="danger" role="alert">{error}</Notice>}
       <Input label="Email" name="email" type="email" autoComplete="username" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} readOnly={busy} required />
       <Input label="Password" name="password" type={show ? 'text' : 'password'} autoComplete={register ? 'new-password' : 'current-password'} value={password} onChange={(event) => setPassword(event.target.value)} readOnly={busy} hint={register ? '12–128 characters.' : undefined} required />
       {register && <Input label="Confirm password" name="confirmPassword" type={show ? 'text' : 'password'} autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} readOnly={busy} required />}
-      <Checkbox label="Show password" checked={show} onChange={setShow} disabled={busy} />
+      <Checkbox label="Show password" checked={show} onChange={(event) => setShow(event.target.checked)} disabled={busy} />
       <Button type="submit" disabled={busy}>{busy ? 'Please wait…' : register ? 'Create account' : 'Sign in'}</Button>
     </AuthForm>}
     <p className={styles.switchAccount}>{register ? 'Already have an account? ' : 'New to CLMS? '}<Link to={register ? '/login' : '/register'}>{register ? 'Sign in' : 'Create an account'}</Link></p>
@@ -90,15 +92,4 @@ export function AccountForm({ register = false }: { register?: boolean }) {
 
 function AuthForm(props: ComponentProps<'form'>) {
   return <form noValidate className={styles.form} {...props} />
-}
-
-function Checkbox({ label, checked, disabled, onChange }: {
-  label: string; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void
-}) {
-  return (
-    <label className={styles.checkbox}>
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
-      {label}
-    </label>
-  )
 }

@@ -5,6 +5,7 @@ import { useSession } from '../shared/sessionContext'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { ApiError } from '../shared/api/client'
+import styles from '../layouts/AppLayout.module.css'
 
 export function SessionGuard() {
   const { key } = useLocation()
@@ -49,7 +50,7 @@ function CheckedPage() {
     return <Navigate to="/login" replace state={{ signInRequired: true }} />
   }
   if (status === 'ready' && phase === 'authenticated') return <Outlet />
-  return <main id="main-content" tabIndex={-1} className="app-content">
+  return <main id="main-content" tabIndex={-1} className={styles.content}>
     {status === 'error' ? <Card>
       <h1>Connection unavailable</h1>
       <p role="alert">Your session could not be checked.</p>

@@ -1,9 +1,4 @@
-import { LayoutDashboard } from 'lucide-react'
 import { generatePath, matchPath } from 'react-router'
-
-export const navigation = [
-  { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
-]
 
 const pageTitles: Record<string, string> = {
   '/login': 'Sign in',

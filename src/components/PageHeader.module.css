@@ -1,0 +1,18 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  margin-bottom: var(--space-6);
+}
+
+.text { display: grid; gap: var(--space-1); min-width: 0; flex: 1 1 20rem; }
+.description { color: var(--color-text-muted); max-width: 42rem; }
+.action { flex-shrink: 0; }
+
+@media (max-width: 639px) {
+  .header { margin-bottom: var(--space-4); }
+  .text h1 { font-size: var(--text-2xl); }
+  .description { font-size: var(--text-sm); }
+}

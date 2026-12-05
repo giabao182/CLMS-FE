@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useId, useRef, useState, type SubmitEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode, type SubmitEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { Checkbox } from '../../components/ui/Checkbox'
 import { Input } from '../../components/ui/Input'
+import { Notice } from '../../components/ui/Notice'
 import { api, ApiError, errorText } from '../../shared/api/client'
 import type { ActiveAlert, ChildProfile, Pairing } from '../../shared/api/types'
 import { ChildMonitoring } from './ChildMonitoring'
@@ -13,8 +15,9 @@ interface PairingError {
   field?: 'code' | 'confirmation'
 }
 
-export function ChildDevice({ profile, onUnavailable, onAlertChange }: {
+export function ChildDevice({ profile, nameForm, onUnavailable, onAlertChange }: {
   profile: ChildProfile
+  nameForm: ReactNode
   onUnavailable: () => void
   onAlertChange: (alert: ActiveAlert | null) => void
 }) {
@@ -28,7 +31,6 @@ export function ChildDevice({ profile, onUnavailable, onAlertChange }: {
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const pending = useRef<AbortController | null>(null)
-  const confirmationErrorId = useId()
   const confirmError = error?.field === 'confirmation' ? error.message : undefined
 
   const acceptPairing = useCallback((saved: Pairing | null) => {
@@ -116,11 +118,10 @@ export function ChildDevice({ profile, onUnavailable, onAlertChange }: {
     }
   }
 
-  return <>
-    <Card>
-      <h2>Paired device</h2>
+  const pairingCard = <Card>
+      <h3>Paired device</h3>
       {readError && <>
-        <p role="alert">{readError}</p>
+        <Notice tone="warning" role="alert">{readError}</Notice>
         <Button variant="secondary" onClick={() => {
           setReadError('')
           setAttempt((value) => value + 1)
@@ -139,21 +140,19 @@ export function ChildDevice({ profile, onUnavailable, onAlertChange }: {
               setCode(event.target.value)
               setError(null)
             }} />
-          <div>
-            <label><input type="checkbox" name="confirmPairing" checked={confirmed} disabled={busy} required
-              aria-invalid={confirmError ? true : undefined} aria-describedby={confirmError ? confirmationErrorId : undefined}
-              onChange={(event) => {
-                setConfirmed(event.target.checked)
-                setError(null)
-              }} /> I confirm this code is for the physical device carried by {displayName}.</label>
-            {confirmError && <p id={confirmationErrorId} role="alert" className="field-error">{confirmError}</p>}
-          </div>
-          {error && !error.field && <p role="alert" className="field-error">{error.message}</p>}
+          <Checkbox name="confirmPairing" checked={confirmed} disabled={busy} required error={confirmError}
+            label={`I confirm this code is for the physical device carried by ${displayName}.`}
+            onChange={(event) => {
+              setConfirmed(event.target.checked)
+              setError(null)
+            }} />
+          {error && !error.field && <Notice tone="danger" role="alert">{error.message}</Notice>}
           <Button type="submit" disabled={busy}>{busy ? 'Pairing…' : 'Pair device'}</Button>
         </form>
       </>}
-      {notice && <p role="status">{notice}</p>}
+      {notice && <Notice tone="success" role="status">{notice}</Notice>}
     </Card>
-    <ChildMonitoring childId={id} paired={Boolean(pairing)} onUnavailable={onUnavailable} onAlertChange={onAlertChange} />
-  </>
+
+  return <ChildMonitoring childId={id} paired={Boolean(pairing)} onUnavailable={onUnavailable} onAlertChange={onAlertChange}
+    setup={<>{pairingCard}{nameForm}</>} />
 }

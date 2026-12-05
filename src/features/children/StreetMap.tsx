@@ -7,7 +7,7 @@ import type { Coordinates } from '../../shared/api/types'
 import { wrapLongitude } from '../../shared/geofenceGeometry'
 import { centerTarget, initialView, mapPath, mapPoint, markerLabel, tileSettings, type MapView } from '../../shared/streetMapView'
 import type { DraftOverlay } from '../geofences/geofenceDraft'
-import styles from './ChildProfilePage.module.css'
+import styles from './StreetMap.module.css'
 
 const tiles = tileSettings(import.meta.env.VITE_CLMS_TILE_URL)
 const toLatLng = ({ lat, lon }: Coordinates): [number, number] => [lat, lon]
