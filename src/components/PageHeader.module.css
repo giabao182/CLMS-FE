@@ -7,8 +7,8 @@
   margin-bottom: var(--space-6);
 }
 
-.text { display: grid; gap: var(--space-1); min-width: 0; flex: 1 1 20rem; }
-.description { color: var(--color-text-muted); max-width: 42rem; }
+.text { display: grid; gap: var(--space-1); min-width: 0; flex: 1 1 var(--header-text-min); }
+.description { color: var(--color-text-muted); max-width: var(--measure); }
 .action { flex-shrink: 0; }
 
 @media (max-width: 639px) {

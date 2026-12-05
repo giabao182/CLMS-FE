@@ -24,7 +24,7 @@
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   text-decoration: none;
-  border-bottom: 2px solid transparent;
+  border-bottom: var(--border-width-strong) solid transparent;
 }
 
 .tab:hover { color: var(--color-text); }

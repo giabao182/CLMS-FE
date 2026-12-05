@@ -1,6 +1,7 @@
 import { CircleCheck, CircleHelp, Pause, Play, TriangleAlert } from 'lucide-react'
 import type { LocationStatus, MonitoringStatus } from '../../shared/domain/types'
 import styles from './StatusBadge.module.css'
+import { classNames } from './classNames'
 
 type StatusBadgeProps =
   | { kind: 'location'; status: LocationStatus }
@@ -19,5 +20,5 @@ const monitoringStates = {
 export function StatusBadge(props: StatusBadgeProps) {
   const { label, icon: Icon, tone } = props.kind === 'location'
     ? locationStates[props.status] : monitoringStates[props.status]
-  return <span className={`${styles.badge} ${tone}`}><Icon size={16} aria-hidden="true" />{label}</span>
+  return <span className={classNames(styles.badge, tone)}><Icon size={16} aria-hidden="true" />{label}</span>
 }

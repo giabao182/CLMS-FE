@@ -4,6 +4,7 @@ import { Navigate, Outlet, useLocation } from 'react-router'
 import { useSession } from '../shared/sessionContext'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
+import { Notice } from '../components/ui/Notice'
 import { ApiError } from '../shared/api/client'
 import styles from '../layouts/AppLayout.module.css'
 
@@ -53,7 +54,7 @@ function CheckedPage() {
   return <main id="main-content" tabIndex={-1} className={styles.content}>
     {status === 'error' ? <Card>
       <h1>Connection unavailable</h1>
-      <p role="alert">Your session could not be checked.</p>
+      <Notice tone="danger" role="alert">Your session could not be checked.</Notice>
       <Button onClick={() => {
         setStatus('checking')
         setAttempt((value) => value + 1)

@@ -1,7 +1,7 @@
 import { Notice } from '../../components/ui/Notice'
 import type { ActiveAlert } from '../../shared/api/types'
 import { formatTimestamp } from '../children/formatTimestamp'
-import styles from '../children/ChildProfilePage.module.css'
+import styles from './OutOfAreaBanner.module.css'
 
 export function OutOfAreaBanner({ childName, alert }: { childName: string; alert: ActiveAlert }) {
   const { lat, lon, updatedAt } = alert.location

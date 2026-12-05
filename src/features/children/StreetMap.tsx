@@ -14,10 +14,11 @@ const toLatLng = ({ lat, lon }: Coordinates): [number, number] => [lat, lon]
 const fromLatLng = ({ lat, lng }: LatLng): Coordinates => ({ lat, lon: wrapLongitude(lng) })
 const labelled = (name: string) => ({ add: (event: LeafletEvent) => (event.target as Path).getElement()?.setAttribute('aria-label', name) })
 const doubleClickWindowMs = 250
+const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 function showView(map: LeafletMap, view: MapView) {
-  if ('bounds' in view) map.fitBounds(view.bounds.map(toLatLng), { padding: [24, 24], maxZoom: 17 })
-  else map.setView(toLatLng(view.center), view.zoom)
+  if ('bounds' in view) map.fitBounds(view.bounds.map(toLatLng), { padding: [24, 24], maxZoom: 17, animate })
+  else map.setView(toLatLng(view.center), view.zoom, { animate })
 }
 
 function MapEvents({ onPick, onCenter }: { onPick: (point: Coordinates) => void; onCenter: (text: string) => void }) {
@@ -92,7 +93,7 @@ export function StreetMap({ location, fresh, ready, savedArea = null, draft = nu
   return <div className={styles.streetMap}>
     <div className={styles.mapFrame}>
       <MapContainer ref={setMap} className={styles.mapCanvas} center={[0, 0]} zoom={2} maxZoom={tiles.maxZoom}
-        scrollWheelZoom={false} worldCopyJump={false}>
+        scrollWheelZoom={false} worldCopyJump={false} zoomAnimation={animate} fadeAnimation={animate} markerZoomAnimation={animate}>
         <TileLayer url={tiles.url} attribution={tiles.attribution} maxZoom={tiles.maxZoom} />
         {savedArea && <Polygon positions={mapPath(savedArea, reference).map(toLatLng)} eventHandlers={labelled('Saved allowed area')}
           pathOptions={{ className: styles.savedArea, interactive: false }} />}

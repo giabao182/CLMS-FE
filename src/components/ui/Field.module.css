@@ -17,7 +17,7 @@
 .control:disabled, .control:read-only { background: var(--color-surface-muted); }
 select.control { cursor: pointer; }
 select.control:disabled { cursor: not-allowed; }
-.control[aria-invalid='true'] { border-color: var(--color-outside); border-width: 2px; }
+.control[aria-invalid='true'] { border-color: var(--color-outside); border-width: var(--border-width-strong); }
 
 .hint { color: var(--color-text-muted); font-size: var(--text-sm); }
 
@@ -44,8 +44,8 @@ select.control:disabled { cursor: not-allowed; }
 }
 
 .check input {
-  width: 18px;
-  height: 18px;
+  width: var(--checkbox-size);
+  height: var(--checkbox-size);
   margin: 0.1em 0 0;
   accent-color: var(--color-primary);
   cursor: pointer;

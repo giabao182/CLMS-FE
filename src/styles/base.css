@@ -20,7 +20,7 @@ body {
 
 h1, h2, h3, p, dl, dd { margin: 0; }
 h1, h2, h3 { color: var(--color-text); line-height: var(--leading-tight); font-weight: var(--weight-semibold); }
-h1 { font-size: var(--text-3xl); font-weight: var(--weight-bold); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+h1 { font-size: var(--text-3xl); font-weight: var(--weight-bold); letter-spacing: var(--tracking-tight); overflow-wrap: anywhere; }
 h2 { font-size: var(--text-xl); }
 h3 { font-size: var(--text-base); }
 
@@ -29,7 +29,7 @@ svg { flex-shrink: 0; }
 
 a {
   color: var(--color-link);
-  text-underline-offset: 3px;
+  text-underline-offset: var(--underline-offset);
   transition: color var(--duration-fast) var(--ease-out);
 }
 
@@ -48,7 +48,7 @@ main:focus, h2[tabindex='-1']:focus { outline: none; }
   position: fixed;
   top: -100px;
   left: var(--space-4);
-  z-index: 2000;
+  z-index: var(--z-skip-link);
   padding: var(--space-3) var(--space-5);
   color: var(--color-link);
   background: var(--color-surface);

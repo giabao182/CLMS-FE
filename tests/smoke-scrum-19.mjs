@@ -46,21 +46,31 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, send, evaluat
       assert.deepEqual(styles[part], signatures[part], `${where} uses the shared ${part} styles`)
     }
 
-    await evaluate('document.activeElement?.blur?.()')
-    let focused = 0
-    for (let step = 0; step < 6 && focused < 3; step++) {
+    await evaluate(`(() => {
+      window.focusStops = new Set()
+      document.querySelector('a[href], button, input, select').focus()
+    })()`)
+    const stops = []
+    for (let step = 0; step < 80; step++) {
       await pressTab()
       const focus = await evaluate(`(() => {
         const node = document.activeElement
-        if (!node || node === document.body) return null
+        if (!node || node === document.body || window.focusStops.has(node)) return null
+        window.focusStops.add(node)
         const style = getComputedStyle(node)
-        return { name: node.textContent.trim() || node.getAttribute('name') || node.tagName, style: style.outlineStyle, width: parseFloat(style.outlineWidth) }
+        return { name: node.getAttribute('aria-label') || node.textContent.trim() || node.getAttribute('name') || node.tagName,
+          style: style.outlineStyle, width: parseFloat(style.outlineWidth) }
       })()`)
-      if (!focus) continue
-      focused++
+      if (!focus) break
+      stops.push(focus.name)
       assert(focus.style !== 'none' && focus.width >= 2, `${where} shows a visible focus ring on ${focus.name}`)
     }
-    assert(focused >= 2, `${where} moves focus with Tab`)
+    assert(stops.length >= 2, `${where} moves focus with Tab`)
+    if (page === 'Child profile') {
+      for (const control of ['Street map', 'Zoom in', 'Save allowed area', 'displayName']) {
+        assert(stops.some((name) => name.startsWith(control)), `${where} reaches ${control} with Tab`)
+      }
+    }
   }
 
   const register = async (email) => {

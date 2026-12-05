@@ -24,8 +24,6 @@
 .pairingDetails dt { color: var(--color-text-muted); }
 .pairingDetails dd { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
 
-.banner { margin-bottom: var(--space-4); }
-
 @media (min-width: 1024px) {
   .layout {
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);

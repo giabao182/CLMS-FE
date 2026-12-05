@@ -357,7 +357,7 @@ test('only the token stylesheet declares colours', async () => {
     const lines = (await readFile(join(root, file), 'utf8')).split('\n')
     lines.forEach((line, index) => {
       if (/^\s*import\b/.test(line)) return
-      if (rawColour.test(line) || (file.endsWith('.css') && namedColour.test(line))) findings.push(`${file}:${index + 1}`)
+      if (rawColour.test(line) || namedColour.test(line)) findings.push(`${file}:${index + 1}`)
     })
   }
   assert.deepEqual(findings, [])

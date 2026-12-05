@@ -9,6 +9,6 @@
   gap: var(--space-4);
 }
 
-@media (max-width: 539px) {
+@media (max-width: 639px) {
   .coordinateFields { grid-template-columns: minmax(0, 1fr); }
 }

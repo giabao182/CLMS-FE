@@ -19,7 +19,7 @@ export function AccountLayout() {
           <Outlet />
         </Card>
       </main>
-      <p className={`muted ${styles.footer}`}>Children’s Location Monitoring System</p>
+      <p className={`muted ${styles.footer}`}>CLMS · Children’s Location Monitoring System</p>
     </div>
   )
 }

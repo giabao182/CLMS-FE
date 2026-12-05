@@ -1,7 +1,8 @@
 import { useId, type SelectHTMLAttributes } from 'react'
-import styles from './Field.module.css'
-import { FieldError } from './FieldError'
+import { classNames } from './classNames'
 import { describedBy } from './describedBy'
+import { Field } from './Field'
+import styles from './Field.module.css'
 
 type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
   label: string
@@ -9,16 +10,14 @@ type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
   error?: string
 }
 
-export function Select({ label, hint, error, id, className = '', ...props }: SelectProps) {
+export function Select({ label, hint, error, id, className, ...props }: SelectProps) {
   const generatedId = useId()
   const selectId = id ?? generatedId
   return (
-    <div className={styles.field}>
-      <label className={styles.label} htmlFor={selectId}>{label}</label>
-      <select {...props} id={selectId} className={[styles.control, className].filter(Boolean).join(' ')}
-        aria-invalid={error ? true : props['aria-invalid']} aria-describedby={describedBy(props['aria-describedby'], selectId, hint, error)} />
-      {hint && <p id={`${selectId}-hint`} className={styles.hint}>{hint}</p>}
-      {error && <FieldError id={`${selectId}-error`}>{error}</FieldError>}
-    </div>
+    <Field id={selectId} label={label} hint={hint} error={error}>
+      <select {...props} id={selectId} className={classNames(styles.control, className)}
+        aria-invalid={error ? true : props['aria-invalid']}
+        aria-describedby={describedBy({ id: selectId, own: props['aria-describedby'], hint, error })} />
+    </Field>
   )
 }

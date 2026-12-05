@@ -19,6 +19,14 @@ export const textPairs = [
   ['color-off', 'color-off-soft'],
   ['color-info', 'color-info-soft'],
   ['color-outside', 'color-surface'],
+  ['color-text', 'color-inside-soft'],
+  ['color-text', 'color-outside-soft'],
+  ['color-text', 'color-unknown-soft'],
+  ['color-text', 'color-info-soft'],
+  ['color-text-muted', 'color-surface-muted'],
+  ['color-link', 'color-background'],
+  ['color-link', 'color-inside-soft'],
+  ['color-link', 'color-info-soft'],
 ]
 
 export const nonTextPairs = [
@@ -27,6 +35,15 @@ export const nonTextPairs = [
   ['color-focus', 'color-background'],
   ['color-primary', 'color-surface'],
   ['color-outside', 'color-outside-soft'],
+  ['color-inside', 'color-inside-soft'],
+  ['color-unknown', 'color-unknown-soft'],
+  ['color-off', 'color-off-soft'],
+  ['color-info', 'color-info-soft'],
+  ['color-focus', 'color-inside-soft'],
+  ['color-focus', 'color-info-soft'],
+  ['color-primary', 'color-map-canvas'],
+  ['color-map-marker-stale', 'color-map-canvas'],
+  ['color-text', 'color-map-canvas'],
 ]
 
 export async function readTokens(root) {
