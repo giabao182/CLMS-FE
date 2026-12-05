@@ -21,10 +21,10 @@ export function DashboardPage() {
     finally { setBusy(false) }
   }
   return <>
-      <PageHeader code="S04" title="Children overview" description="Open a child profile to pair a device and view its reported location."
+      <PageHeader title="Children overview" description="Open a child profile to pair a device and view its reported location."
         action={<Button variant="secondary" disabled={busy} onClick={() => void refresh()}>{busy ? 'Refreshing…' : 'Refresh profiles'}</Button>} />
     {error && <p role="alert" className="field-error">{error}</p>}
-    {session.children.length === 0 ? <Card><h2>No child profiles</h2><p>Ask the demo team to prepare profiles for this account.</p></Card>
+    {session.children.length === 0 ? <Card><h2>No child profiles</h2><p>Your account has no child profiles yet.</p></Card>
       : <section aria-label="Your children" className="shortcut-grid">{session.children.map((child) => <Card key={child.id}>
         <h2 className={styles.profileName}>{child.displayName}</h2>
         <div className="status-row"><ButtonLink to={childProfilePath(child.id)}>Open profile</ButtonLink></div>

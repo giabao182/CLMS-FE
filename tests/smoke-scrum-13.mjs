@@ -86,7 +86,7 @@ await withDemoBrowser(async ({ back, click, evaluate, expireSessions, fill, go, 
     await fill('displayName', 'Child A Updated')
     await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
     await click('Save name')
-    await waitText('Cannot reach the server.')
+    await waitText('Cannot connect to CLMS.')
     assert.equal(await evaluate('document.querySelector("input[name=displayName]").value'), 'Child A Updated')
     await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
     await click('Save name')

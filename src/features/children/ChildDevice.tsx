@@ -83,7 +83,7 @@ export function ChildDevice({ profile, onUnavailable, onAlertChange }: {
     if (pending.current || pairing !== null) return
     const normalized = code.trim().toUpperCase()
     if (!/^[0-9A-HJKMNP-TV-Z]{12}$/.test(normalized)) {
-      setError({ field: 'code', message: 'Enter the 12-character pairing code supplied by the demo team.' })
+      setError({ field: 'code', message: 'Enter the 12-character pairing code.' })
       return
     }
     if (!confirmed) {
@@ -128,12 +128,11 @@ export function ChildDevice({ profile, onUnavailable, onAlertChange }: {
       </>}
       {!readError && pairing === undefined && <p role="status">Loading pairing…</p>}
       {pairing && <dl className={styles.pairingDetails} aria-label="Pairing details">
-        <dt>Device ID</dt><dd>{pairing.deviceId}</dd>
-        <dt>Thing ID</dt><dd>{pairing.thingId}</dd>
+        <dt>Status</dt><dd>Paired</dd>
         <dt>Paired at</dt><dd><time dateTime={pairing.pairedAt}>{formatTimestamp(pairing.pairedAt)}</time></dd>
       </dl>}
       {pairing === null && <>
-        <p>No device paired. Ask the demo team for a single-use code for this child.</p>
+        <p>No device paired. Enter the single-use pairing code for the phone your child carries.</p>
         <form className={styles.form} noValidate aria-busy={busy} onSubmit={(event) => void redeem(event)}>
           <Input label="Pairing code" name="pairingCode" value={code} autoComplete="off" required disabled={busy}
             error={error?.field === 'code' ? error.message : undefined} onChange={(event) => {

@@ -13,9 +13,9 @@ assert(stages.includes(through))
 const reached = (stage) => stages.indexOf(through) >= stages.indexOf(stage)
 
 const mapSelector = '[aria-label^="Street map"]'
-const savedArea = `${mapSelector} [aria-label="Saved geofence"]`
-const draftArea = `${mapSelector} [aria-label="Draft geofence"]`
-const rejection = 'The server rejected this geofence.'
+const savedArea = `${mapSelector} [aria-label="Saved allowed area"]`
+const draftArea = `${mapSelector} [aria-label="Draft allowed area"]`
+const rejection = 'This allowed area cannot be saved.'
 const pause = (ms) => new Promise((done) => setTimeout(done, ms))
 
 await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, expireSessions, wait, waitText, go, onPage, fill, click, send }) => {
@@ -80,18 +80,18 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   }).then(response => response.status)`)
   await click('Open profile')
   await onPage(profilePath)
-  await waitText('No geofence saved.')
-  await waitText('Create geofence')
+  await waitText('No allowed area saved.')
+  await waitText('Create allowed area')
   assert.equal(await exists(savedArea), false)
   assert.equal(await monitoringStatus(), 'Monitoring off')
   assert.equal(await evaluate('[...document.querySelectorAll("button")].find(b => b.textContent.trim() === "Turn monitoring on").disabled'), true)
-  await waitText('Save a geofence before turning monitoring on.')
+  await waitText('Save an allowed area before turning monitoring on.')
 
   const firstCircle = { type: 'CIRCLE', center: { lat: 10.77, lon: 106.66 }, radiusMeters: 100 }
   assert.equal(await writeFromPage(geofencePath, firstCircle), 200)
   await send('Page.reload')
   await onPage(profilePath)
-  await waitText('Edit geofence')
+  await waitText('Edit allowed area')
   await wait(`Boolean(document.querySelector(${JSON.stringify(savedArea)}))`, 'saved circle on the map')
   assert.equal(await value('geofenceShape'), 'CIRCLE')
   assert.equal(await value('centerLat'), '10.77')
@@ -114,7 +114,7 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   await press('ArrowRight', 'ArrowRight', 39)
   await press('ArrowUp', 'ArrowUp', 38)
   await waitText('Map center at 10.77')
-  assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), 'Street map, showing the saved geofence')
+  assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), 'Street map, showing the saved allowed area')
   const announced = await evaluate('document.body.innerText.match(/Map center at (\\S+), (\\S+)/).slice(1).map(Number)')
   await press('Enter', 'Enter', 13, '\r')
   await wait(`Number(document.querySelector('[name=centerLon]').value) > 106.66`, 'keyboard pick moves the center east')
@@ -128,19 +128,19 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   const pickedLon = await value('centerLon')
   assert(Number(pickedLat) > 10.77)
   await fill('radiusMeters', '0')
-  await click('Save geofence')
+  await click('Save allowed area')
   await waitText('a radius greater than 0 meters')
   assert.equal(await evaluate('window.geofenceWrites'), 0, 'A zero radius is rejected before any request')
   await fill('radiusMeters', '250')
-  await click('Save geofence')
-  await waitText('Geofence saved.')
+  await click('Save allowed area')
+  await waitText('Allowed area saved.')
   assert.equal(await evaluate('window.geofenceWrites'), 1)
   assert.deepEqual((await readSnapshot()).geofence, {
     type: 'CIRCLE', center: { lat: Number(pickedLat), lon: Number(pickedLon) }, radiusMeters: 250,
   })
   await send('Page.reload')
   await onPage(profilePath)
-  await waitText('Edit geofence')
+  await waitText('Edit allowed area')
   assert.equal(await value('centerLat'), pickedLat)
   assert.equal(await value('radiusMeters'), '250')
   console.log('PASS circle: keyboard and pointer picks set the center, a zero radius stays local, and the saved circle reloads.')
@@ -166,9 +166,9 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   assert.equal(await inView(draftArea), true, 'Fit draft frames the draft')
   await click('Show world view')
   await pause(600)
-  await click('Fit location and geofence')
+  await click('Fit location and allowed area')
   await pause(600)
-  assert.equal(await inView(savedArea), true, 'Fit location and geofence frames the saved geofence')
+  assert.equal(await inView(savedArea), true, 'Fit location and allowed area frames the saved allowed area')
   const pickedFields = () => evaluate('[1, 2, 3, 4].flatMap(index => ["Lat", "Lon"].map(axis => document.querySelector(`[name=point${index}${axis}]`).value))')
   const beforeDoubleClick = await pickedFields()
   const savedWidth = () => evaluate(`document.querySelector(${JSON.stringify(savedArea)}).getBoundingClientRect().width`)
@@ -182,12 +182,12 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
     points.push({ lat: Number(await value(`point${index}Lat`)), lon: Number(await value(`point${index}Lon`)) })
   }
   assert(points[0].lon < points[1].lon && points[1].lat > points[2].lat, 'Points follow the picked perimeter order')
-  await click('Save geofence')
-  await waitText('Geofence saved.')
+  await click('Save allowed area')
+  await waitText('Allowed area saved.')
   assert.deepEqual((await readSnapshot()).geofence, { type: 'POLYGON', points })
   await send('Page.reload')
   await onPage(profilePath)
-  await waitText('Four-point geofence:')
+  await waitText('Four-point area:')
   assert.equal(await value('geofenceShape'), 'POLYGON')
   for (const [index, point] of points.entries()) {
     assert.equal(Number(await value(`point${index + 1}Lat`)), point.lat)
@@ -198,8 +198,8 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   await fill('centerLat', '10.77')
   await fill('centerLon', '106.66')
   await fill('radiusMeters', '500')
-  await click('Save geofence')
-  await waitText('Geofence saved.')
+  await click('Save allowed area')
+  await waitText('Allowed area saved.')
   const replaced = { type: 'CIRCLE', center: { lat: 10.77, lon: 106.66 }, radiusMeters: 500 }
   assert.deepEqual((await readSnapshot()).geofence, replaced)
   await waitText('Circle centered at 10.77, 106.66 with a 500 m radius.')
@@ -212,14 +212,14 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
     await fill(`point${index + 1}Lat`, lat)
     await fill(`point${index + 1}Lon`, lon)
   }
-  await click('Save geofence')
+  await click('Save allowed area')
   await waitText(rejection)
   assert.equal(await exists(savedArea), true)
   assert.equal(await value('point2Lat'), '10.78')
   assert.deepEqual((await readSnapshot()).geofence, replaced)
   await fill('point2Lat', '10.77')
   await fill('point2Lon', '106.66')
-  await click('Save geofence')
+  await click('Save allowed area')
   await waitText(rejection)
   assert.deepEqual((await readSnapshot()).geofence, replaced)
   await waitText('Circle centered at 10.77, 106.66 with a 500 m radius.')
@@ -250,9 +250,9 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
     assert.equal(response.status, 204)
   }
   await reportGps(10.7701, 106.6601)
-  await waitStatus('Monitoring on Inside zone')
+  await waitStatus('Monitoring on Inside allowed area')
   await reportGps(10.80, 106.70)
-  await waitStatus('Monitoring on Outside zone')
+  await waitStatus('Monitoring on Outside allowed area')
   await click('Turn monitoring off')
   await waitStatus('Monitoring off')
   assert.deepEqual(await readSnapshot().then(({ monitoringEnabled, result }) => ({ monitoringEnabled, result })),
@@ -262,7 +262,7 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
 
   await reportGps(10.80, 106.70)
   await click('Turn monitoring on')
-  await waitStatus('Monitoring on Outside zone')
+  await waitStatus('Monitoring on Outside allowed area')
   await evaluate(`(() => {
     const fetchFromBrowser = window.fetch
     window.fetch = (path, options) => path === ${JSON.stringify(geofencePath)} && options?.method === 'GET'
@@ -275,7 +275,7 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   assert.equal((await readSnapshot()).result, 'OUTSIDE', 'The page reports Unknown while the server still has a fresh result')
   await reportGps(10.80, 106.70)
   await evaluate('window.restoreFetch()')
-  await waitStatus('Monitoring on Outside zone')
+  await waitStatus('Monitoring on Outside allowed area')
   const outsideSnapshot = await readSnapshot()
   assert.equal(outsideSnapshot.result, 'OUTSIDE')
   await evaluate(`(() => {
@@ -291,7 +291,7 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   assert.equal((await readSnapshot()).result, 'UNKNOWN', 'Without new reports the GPS expires on the server as well')
 
   await reportGps(10.7701, 106.6601)
-  await waitStatus('Monitoring on Inside zone')
+  await waitStatus('Monitoring on Inside allowed area')
   await fill('centerLat', '10.9')
   await fill('centerLon', '106.9')
   await evaluate(`(() => {
@@ -305,9 +305,9 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
     }
   })()`)
   await reportGps(10.7702, 106.6602)
-  await click('Save geofence')
-  await waitText('Geofence saved.')
-  await waitStatus('Monitoring on Outside zone')
+  await click('Save allowed area')
+  await waitText('Allowed area saved.')
+  await waitStatus('Monitoring on Outside allowed area')
   await evaluate('window.restoreFetch()')
   assert.equal((await readSnapshot()).geofence.center.lat, 10.9)
 

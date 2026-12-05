@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type SubmitEvent } from 'react'
+import { useEffect, useRef, useState, type ComponentProps, type SubmitEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { api, ApiError, errorText } from '../../shared/api/client'
 import { useSession } from '../../shared/sessionContext'
 import { PageHeader } from '../../components/PageHeader'
 import { Input } from '../../components/ui/Input'
 import { Button } from '../../components/ui/Button'
-import { AuthForm, Checkbox } from './AuthDemo'
-import { emailError } from './authForm'
+import styles from './AccountForm.module.css'
+import { emailError } from './emailValidation'
 
 export function AccountForm({ register = false }: { register?: boolean }) {
   const [email, setEmail] = useState('')
@@ -59,7 +59,7 @@ export function AccountForm({ register = false }: { register?: boolean }) {
         setPassword('')
         setConfirmation('')
         setError(failure instanceof ApiError && failure.status === 401
-          ? (signedIn ? 'Sign-in succeeded, but the browser did not keep the session cookie. Open this site on http://localhost and try again.' : 'The email or password is incorrect.')
+          ? (signedIn ? 'You signed in, but this browser did not keep you signed in. Allow cookies for this site and try again.' : 'The email or password is incorrect.')
           : failure instanceof ApiError && failure.status === 409 ? 'This email is already registered. Sign in instead.'
           : errorText(failure))
       }
@@ -70,7 +70,7 @@ export function AccountForm({ register = false }: { register?: boolean }) {
   }
 
   return <>
-    <PageHeader code={register ? 'S02' : 'S01'} title={register ? 'Sign up' : 'Sign in'} description={register ? 'Create your parent account.' : 'Access your parent workspace.'} />
+    <PageHeader title={register ? 'Sign up' : 'Sign in'} description={register ? 'Create your parent account.' : 'Access your parent workspace.'} />
     {location.state?.signInRequired && !createdEmail && <p role="status">Please sign in to continue. Your session may have expired.</p>}
     {createdEmail ? <div role="status">
       <h2 ref={resultHeading} tabIndex={-1}>Account created</h2>
@@ -84,6 +84,21 @@ export function AccountForm({ register = false }: { register?: boolean }) {
       <Checkbox label="Show password" checked={show} onChange={setShow} disabled={busy} />
       <Button type="submit" disabled={busy}>{busy ? 'Please wait…' : register ? 'Create account' : 'Sign in'}</Button>
     </AuthForm>}
-    <p className="account-demo-link">{register ? 'Already have an account? ' : 'New to CLMS? '}<Link to={register ? '/login' : '/register'}>{register ? 'Sign in' : 'Create an account'}</Link></p>
+    <p className={styles.switchAccount}>{register ? 'Already have an account? ' : 'New to CLMS? '}<Link to={register ? '/login' : '/register'}>{register ? 'Sign in' : 'Create an account'}</Link></p>
   </>
+}
+
+function AuthForm(props: ComponentProps<'form'>) {
+  return <form noValidate className={styles.form} {...props} />
+}
+
+function Checkbox({ label, checked, disabled, onChange }: {
+  label: string; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void
+}) {
+  return (
+    <label className={styles.checkbox}>
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
+      {label}
+    </label>
+  )
 }

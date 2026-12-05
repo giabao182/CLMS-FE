@@ -13,14 +13,14 @@ export class ApiError extends Error {
 export function errorText(error: unknown): string {
   if (error instanceof ApiError) {
     const messages: Record<number, string> = {
-      400: 'Check the supplied fields.',
+      400: 'Check the details you entered.',
       401: 'Your session has ended. Please sign in again.',
-      403: 'The server refused this write. Open the website on localhost.',
+      403: 'This change was not allowed. Reload the page and try again.',
       404: 'This child profile is unavailable for your account.',
     }
-    return messages[error.status] ?? 'The server could not complete the request. Please try again.'
+    return messages[error.status] ?? 'Something went wrong. Please try again.'
   }
-  return 'Cannot reach the server. Check your connection and try again.'
+  return 'Cannot connect to CLMS. Check your internet connection and try again.'
 }
 
 let authEpoch = 0

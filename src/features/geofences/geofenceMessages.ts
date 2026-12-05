@@ -1,8 +1,8 @@
 import { ApiError, errorText } from '../../shared/api/client.ts'
 
-export const rejectedGeofence = 'The server rejected this geofence. Use a radius greater than 0 meters, or four distinct points '
-  + 'that enclose an area without crossing or touching edges. Points at a pole and edges spanning 180° of longitude are not allowed.'
-export const monitoringNeedsGeofence = 'Save a geofence before turning monitoring on.'
+export const rejectedGeofence = 'This allowed area cannot be saved. Use a radius greater than 0 meters, or four different points whose edges do not '
+  + 'cross or touch. Points at the North or South Pole and edges that span half the globe are not allowed.'
+export const monitoringNeedsGeofence = 'Save an allowed area before turning monitoring on.'
 
 const hasStatus = (failure: unknown, status: number) => failure instanceof ApiError && failure.status === status
 

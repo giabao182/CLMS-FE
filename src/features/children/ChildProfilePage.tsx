@@ -93,8 +93,8 @@ function ChildProfileEditor({ childId }: { childId: string }) {
 
   return <>
     <div className={styles.heading}>
-      <PageHeader code="S04" title={load.phase === 'ready' ? load.profile.displayName : 'Child profile'}
-        description="Manage this profile, pair a device, view reported GPS, and control geofence monitoring."
+      <PageHeader title={load.phase === 'ready' ? load.profile.displayName : 'Child profile'}
+        description="Manage this profile, pair your child's device, see their location, and set up the allowed area and monitoring."
         action={<ButtonLink to="/dashboard" variant="secondary">Back to overview</ButtonLink>} />
     </div>
     {load.phase === 'ready' && alert && <OutOfAreaBanner key={alert.id} childName={load.profile.displayName} alert={alert} />}

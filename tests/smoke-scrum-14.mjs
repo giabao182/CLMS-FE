@@ -38,6 +38,7 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   await go('/login')
   await signIn(emailA)
   await waitText('Demo Child A')
+  const identifiersShown = (...ids) => evaluate(`${JSON.stringify(ids)}.some((id) => document.body.innerText.includes(id))`)
   const profilePath = await evaluate('document.querySelector(\'a[href^="/dashboard/children/"]\').pathname')
   const childId = decodeURIComponent(profilePath.split('/').at(-1))
   const code = runCli('issue-pairing-code', childId, deviceId, thingId)
@@ -82,7 +83,8 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   if (through === 'pairing') await evaluate('document.querySelector("input[name=confirmPairing]").click()')
   await click('Pair device')
   await waitText('Device paired.')
-  await waitText(deviceId)
+  await waitText('Paired at')
+  assert.equal(await identifiersShown(deviceId, thingId), false)
 
   if (through !== 'pairing') {
     await evaluate(`(() => {
@@ -98,8 +100,8 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   }
   await send('Page.reload')
   await onPage(profilePath)
-  await waitText(thingId)
   await waitText('Paired at')
+  assert.equal(await identifiersShown(deviceId, thingId), false)
   console.log('PASS pairing: redeem a prepared device code and show the saved pairing after reload.')
 
   if (through === 'pairing') return
@@ -137,7 +139,8 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   assert.equal(await evaluate('!document.querySelector("input[name=pairingCode]") || document.querySelector("input[name=pairingCode]").disabled'), true)
   await evaluate('window.restoreFetch()')
   await click('Check pairing status')
-  await waitText(secondDevice)
+  await waitText('Paired at')
+  assert.equal(await identifiersShown(secondDevice), false)
   console.log('PASS pairing errors: invalid, consumed and conflicting codes, plus recovery after a lost POST response.')
 
   if (through === 'pairing-errors') return

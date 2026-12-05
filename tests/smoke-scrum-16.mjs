@@ -93,13 +93,13 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
     window.mismatchedFrames = []
     const watch = () => {
       const status = document.querySelector('[aria-label="Monitoring status"]')?.innerText ?? ''
-      if (status.includes('Outside zone') !== Boolean(document.querySelector(${banner}))) window.mismatchedFrames.push(status)
+      if (status.includes('Outside allowed area') !== Boolean(document.querySelector(${banner}))) window.mismatchedFrames.push(status)
       requestAnimationFrame(watch)
     }
     requestAnimationFrame(watch)
   })()`)
   const assertFramesAgree = async () => assert.deepEqual(await evaluate('window.mismatchedFrames'), [],
-    'Every painted frame shows the banner exactly when the status reads Outside zone')
+    'Every painted frame shows the banner exactly when the status reads Outside allowed area')
   const assertNoReassurance = async () => assert.equal(await evaluate('document.body.innerText.toLowerCase().includes("safe")'), false,
     'The page never describes the child as safe')
 
@@ -108,16 +108,16 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   assert.equal(await writeFromPage('POST', `${childPath}/pairing`, { code }), 201)
   await click('Open profile')
   await onPage(profilePath)
-  await waitText('Edit geofence')
+  await waitText('Edit allowed area')
   await watchFrames()
   await click('Turn monitoring on')
   await waitStatus('Monitoring on Unknown')
   await reportGps(...inside)
-  await waitStatus('Monitoring on Inside zone')
+  await waitStatus('Monitoring on Inside allowed area')
   assert.equal(await bannerCount(), 0)
 
   const openedAt = await reportGps(10.8, 106.7)
-  await waitStatus('Monitoring on Outside zone')
+  await waitStatus('Monitoring on Outside allowed area')
   await waitBanner()
   const firstAlert = (await readSnapshot()).activeAlert
   assert.equal(firstAlert.location.updatedAt, openedAt)
@@ -138,12 +138,12 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   if (!reached('episode')) return
 
   await reportGps(...inside)
-  await waitStatus('Monitoring on Inside zone')
+  await waitStatus('Monitoring on Inside allowed area')
   await waitNoBanner()
   await assertNoReassurance()
   assert.equal((await readSnapshot()).activeAlert, null)
   const reopenedAt = await reportGps(10.83, 106.73)
-  await waitStatus('Monitoring on Outside zone')
+  await waitStatus('Monitoring on Outside allowed area')
   await waitBanner()
   const secondAlert = (await readSnapshot()).activeAlert
   assert.notEqual(secondAlert.id, firstAlert.id)
@@ -167,7 +167,7 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
     'The last known marker keeps its timestamp')
   assert.deepEqual(await readSnapshot().then(({ result, activeAlert }) => ({ result, activeAlert })), { result: 'UNKNOWN', activeAlert: null })
   await reportGps(10.84, 106.74)
-  await waitStatus('Monitoring on Outside zone')
+  await waitStatus('Monitoring on Outside allowed area')
   await waitBanner()
   assert.equal((await readSnapshot()).activeAlert.id, secondAlert.id)
   assert.deepEqual(await bannerView(), secondBanner)
@@ -189,17 +189,17 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   await fill('radiusMeters', '500')
   await stubGeofenceReads('new Promise((_, reject) => stalled.push(reject))')
   await reportGps(10.85, 106.75)
-  await click('Save geofence')
-  await waitText('Geofence saved.')
-  await statusWithoutBanner('Monitoring on Inside zone')
+  await click('Save allowed area')
+  await waitText('Allowed area saved.')
+  await statusWithoutBanner('Monitoring on Inside allowed area')
   await evaluate('window.restoreFetch()')
 
   await fill('centerLat', '10.77')
   await fill('centerLon', '106.66')
   await fill('radiusMeters', '100')
   await reportGps(10.85, 106.75)
-  await click('Save geofence')
-  await waitStatus('Monitoring on Outside zone')
+  await click('Save allowed area')
+  await waitStatus('Monitoring on Outside allowed area')
   await waitBanner()
   const thirdAlert = await currentAlert(10.85, 106.75)
   assert(![firstAlert.id, secondAlert.id].includes(thirdAlert.id), 'A save that puts the child outside opens a new alert')
@@ -211,7 +211,7 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   assert.equal((await readSnapshot()).activeAlert, null)
   await reportGps(10.85, 106.75)
   await click('Turn monitoring on')
-  await waitStatus('Monitoring on Outside zone')
+  await waitStatus('Monitoring on Outside allowed area')
   await waitBanner()
   const fourthAlert = await currentAlert(10.85, 106.75)
   assert.notEqual(fourthAlert.id, thirdAlert.id)
