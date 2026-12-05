@@ -83,7 +83,7 @@ export async function withDemoBrowser(run, backendEnv = {}) {
     start(process.execPath, [join(backend, 'dist/main.js')], env)
     start(process.execPath, [join(root, 'node_modules/vite/bin/vite.js'), '--host', 'localhost', '--port', String(webPort), '--strictPort'], env)
     await until(async () => {
-      try { return (await fetch(apiOrigin)).ok && (await fetch(origin)).ok } catch { return false }
+      try { return (await fetch(`${apiOrigin}/health`)).ok && (await fetch(origin)).ok } catch { return false }
     }, 'local backend and frontend')
 
     start(chrome, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
