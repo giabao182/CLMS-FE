@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
-import { join, relative } from 'node:path'
+import { join, relative, sep } from 'node:path'
 import { test } from 'node:test'
 import { api, ApiError } from '../src/shared/api/client.ts'
 import { createSessionController } from '../src/shared/sessionController.ts'
@@ -9,6 +9,7 @@ import { geofenceBoundary } from '../src/shared/geofenceGeometry.ts'
 import { centerTarget, initialView, mapPath, mapPoint, markerLabel, tileSettings } from '../src/shared/streetMapView.ts'
 import { draftFromGeofence, draftOverlay, parseDraft, pickDraftPoint } from '../src/features/geofences/geofenceDraft.ts'
 import { excludedIn } from './parent-facing.mjs'
+import { contrast, namedColour, nonTextPairs, rawColour, readTokens, textPairs, tokenFile } from './design-tokens.mjs'
 import { monitoringFailureText, rejectedGeofence, saveFailureText } from '../src/features/geofences/geofenceMessages.ts'
 
 const childA = { id: 'a', displayName: 'Demo Child A' }
@@ -329,6 +330,34 @@ test('the website source carries no developer details', async () => {
       for (const detail of excludedIn(line, { source: true })) {
         findings.push(`${relative(root, file).replaceAll('\\', '/')}:${index + 1} ${detail}`)
       }
+    })
+  }
+  assert.deepEqual(findings, [])
+})
+
+test('the design tokens meet WCAG AA contrast for text, controls, and focus', async () => {
+  const tokens = await readTokens(join(import.meta.dirname, '..'))
+  const failures = []
+  for (const [pairs, minimum] of [[textPairs, 4.5], [nonTextPairs, 3]]) {
+    for (const [foreground, background] of pairs) {
+      const ratio = tokens[foreground] && tokens[background] ? contrast(tokens[foreground], tokens[background]) : 0
+      if (ratio < minimum) failures.push(`${foreground} on ${background}: ${ratio.toFixed(2)} < ${minimum}`)
+    }
+  }
+  assert.deepEqual(failures, [])
+})
+
+test('only the token stylesheet declares colours', async () => {
+  const root = join(import.meta.dirname, '..')
+  const entries = await readdir(join(root, 'src'), { recursive: true, withFileTypes: true })
+  const findings = []
+  for (const entry of entries.filter((item) => item.isFile() && /\.(css|tsx?)$/.test(item.name))) {
+    const file = relative(root, join(entry.parentPath, entry.name)).split(sep).join('/')
+    if (file === tokenFile) continue
+    const lines = (await readFile(join(root, file), 'utf8')).split('\n')
+    lines.forEach((line, index) => {
+      if (/^\s*import\b/.test(line)) return
+      if (rawColour.test(line) || namedColour.test(line)) findings.push(`${file}:${index + 1}`)
     })
   }
   assert.deepEqual(findings, [])

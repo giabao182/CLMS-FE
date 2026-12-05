@@ -1,0 +1,23 @@
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text);
+  text-decoration: none;
+  border-radius: var(--radius-md);
+}
+
+.brand:hover { color: var(--color-text); }
+
+.mark {
+  width: var(--brand-mark-size);
+  height: var(--brand-mark-size);
+  display: grid;
+  place-items: center;
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+  border-radius: var(--radius-md);
+}
+
+.name { display: block; font-size: var(--text-lg); font-weight: var(--weight-bold); letter-spacing: var(--tracking-wide); line-height: var(--leading-tight); }
+.tagline { display: block; color: var(--color-text-muted); font-size: var(--text-xs); }

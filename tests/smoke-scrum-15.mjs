@@ -122,7 +122,7 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   assert.deepEqual([Number(await value('centerLat')), Number(await value('centerLon'))], announced,
     'Enter sets the announced center coordinates')
   await wait(`Boolean(document.querySelector(${JSON.stringify(draftArea)}))`, 'draft circle')
-  await clickMap(0.25, 0.25)
+  await clickMap(0.15, 0.25)
   await wait(`Number(document.querySelector('[name=centerLon]').value) < 106.66`, 'pointer pick moves the center west')
   const pickedLat = await value('centerLat')
   const pickedLon = await value('centerLon')

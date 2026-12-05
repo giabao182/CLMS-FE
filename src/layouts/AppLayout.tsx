@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { LogOut } from 'lucide-react'
-import { NavLink, Outlet, useLocation } from 'react-router'
+import { Outlet } from 'react-router'
 import { Brand } from '../components/Brand'
 import { Button } from '../components/ui/Button'
+import { Notice } from '../components/ui/Notice'
 import { useSession } from '../shared/sessionContext'
 import { errorText } from '../shared/api/client'
-import { navigation, pageTitle } from '../app/navigation'
+import styles from './AppLayout.module.css'
 
 export function AppLayout() {
-  const { pathname } = useLocation()
   const session = useSession()
   const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState('')
@@ -21,32 +21,17 @@ export function AppLayout() {
     catch (failure) { setError(errorText(failure)) }
     finally { setSigningOut(false) }
   }
-  return (
-    <div className="app-shell">
-      <a className="skip-link" href="#main-content">Skip to main content</a>
-      <aside className="sidebar">
+  return <>
+    <a className="skip-link" href="#main-content">Skip to main content</a>
+    <header className={styles.topbar}>
+      <div className={styles.bar}>
         <Brand />
-        <p className="nav-caption">PARENT WORKSPACE</p>
-        <nav aria-label="Main navigation" className="main-nav">
-          {navigation.map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} to={to} className={({ isActive }) =>
-              `nav-link${isActive ? ' nav-link--active' : ''}`}>
-              <Icon size={20} aria-hidden="true" /><span>{label}</span>
-            </NavLink>
-          ))}
-        </nav>
-        <div className="sidebar-footer">Children’s Location<br />Monitoring System</div>
-      </aside>
-      <div className="app-body">
-        <header className="app-header">
-          <span className="breadcrumb">Parent workspace <span aria-hidden="true">/</span> <strong>{pageTitle(pathname)}</strong></span>
-          <Button variant="secondary" disabled={signingOut} onClick={() => void logout()}>{signingOut ? 'Signing out…' : 'Sign out'} <LogOut size={16} aria-hidden="true" /></Button>
-        </header>
-        <main ref={main} id="main-content" tabIndex={-1} className="app-content">
-          {error && <p role="alert" className="field-error">{error}</p>}
-          <Outlet />
-        </main>
+        <Button variant="secondary" disabled={signingOut} onClick={() => void logout()}>{signingOut ? 'Signing out…' : 'Sign out'} <LogOut size={16} aria-hidden="true" /></Button>
       </div>
-    </div>
-  )
+    </header>
+    <main ref={main} id="main-content" tabIndex={-1} className={styles.content}>
+      {error && <Notice tone="danger" role="alert">{error}</Notice>}
+      <div><Outlet /></div>
+    </main>
+  </>
 }

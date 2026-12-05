@@ -1,0 +1,84 @@
+.streetMap { display: grid; gap: var(--space-3); }
+.mapFrame { position: relative; }
+
+.mapCanvas {
+  height: var(--map-height);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-map-canvas);
+  font-family: var(--font-sans);
+}
+
+.mapCanvas[aria-disabled] { cursor: not-allowed; }
+.mapCanvas:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+
+.mapCanvas :global(.leaflet-bar) {
+  border: var(--border-width) solid var(--color-control-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.mapCanvas :global(.leaflet-bar a) {
+  width: var(--control-height);
+  height: var(--control-height);
+  line-height: var(--control-height);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-bottom-color: var(--color-border);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.mapCanvas :global(.leaflet-bar a:hover) { background: var(--color-surface-muted); }
+.mapCanvas :global(.leaflet-bar a.leaflet-disabled) { color: var(--color-disabled-text); background: var(--color-disabled); cursor: not-allowed; }
+.mapCanvas :global(.leaflet-bar a:focus-visible) { position: relative; z-index: 1; outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+
+.mapCanvas :global(.leaflet-control-attribution) {
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  font-size: var(--text-xs);
+  border-top-left-radius: var(--radius-sm);
+}
+
+.mapCanvas :global(.leaflet-control-attribution a) { color: var(--color-link); }
+.mapCanvas :global(.leaflet-control-attribution a:focus-visible) { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+
+.currentMarker { fill: var(--color-primary); fill-opacity: 1; stroke: var(--color-surface); }
+.lastKnownMarker { fill: var(--color-map-marker-stale); fill-opacity: 1; stroke: var(--color-surface); }
+.savedArea { fill: var(--color-primary); fill-opacity: var(--area-fill-opacity); stroke: var(--color-primary); }
+.draftArea { fill: none; stroke: var(--color-primary-hover); }
+.draftPoint { fill: var(--color-primary-hover); fill-opacity: 1; stroke: var(--color-surface); }
+
+.draftLabel {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-control-border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-bold);
+}
+
+.draftLabel::before { display: none; }
+
+.crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: var(--z-map-overlay);
+  width: var(--crosshair-size);
+  height: var(--crosshair-size);
+  translate: -50% -50%;
+  visibility: hidden;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--color-text), var(--color-text)) center / var(--border-width-strong) 100% no-repeat,
+    linear-gradient(var(--color-text), var(--color-text)) center / 100% var(--border-width-strong) no-repeat;
+}
+
+.mapFrame:has(:global(.leaflet-container):focus-visible) .crosshair { visibility: visible; }
+
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+@media (max-width: 639px) {
+  .mapCanvas { height: var(--map-height-compact); }
+}

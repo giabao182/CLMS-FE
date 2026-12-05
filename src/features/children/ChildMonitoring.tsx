@@ -1,5 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Card } from '../../components/ui/Card'
+import { Notice } from '../../components/ui/Notice'
 import { api, ApiError } from '../../shared/api/client'
 import type { ActiveAlert, Geofence, GeofenceSnapshot } from '../../shared/api/types'
 import { geofenceBoundary } from '../../shared/geofenceGeometry'
@@ -11,6 +12,7 @@ import { monitoringView } from '../geofences/monitoringView'
 import { useGeofenceFeed } from '../geofences/useGeofenceFeed'
 import { formatTimestamp } from './formatTimestamp'
 import { StreetMap } from './StreetMap'
+import styles from './ChildProfilePage.module.css'
 import { useLocationFeed } from './useLocationFeed'
 
 interface EditorState {
@@ -22,13 +24,16 @@ interface EditorState {
 const editorFor = (geofence: Geofence | null): EditorState =>
   ({ savedKey: JSON.stringify(geofence), draft: draftFromGeofence(geofence), dirty: false })
 
-export function ChildMonitoring({ childId, paired, onUnavailable, onAlertChange }: {
+export function ChildMonitoring({ childId, paired, setup, onUnavailable, onAlertChange }: {
   childId: string
   paired: boolean
+  setup: ReactNode
   onUnavailable: () => void
   onAlertChange: (alert: ActiveAlert | null) => void
 }) {
-  const heading = useId()
+  const statusHeading = useId()
+  const mapHeading = useId()
+  const setupHeading = useId()
   const locationFeed = useLocationFeed({ childId, enabled: paired, onUnavailable })
   const geofenceFeed = useGeofenceFeed({ childId, onUnavailable })
   const { snapshot } = geofenceFeed
@@ -113,33 +118,46 @@ export function ChildMonitoring({ childId, paired, onUnavailable, onAlertChange 
   const overlay = editor.dirty ? draftOverlay(editor.draft) : null
   const savedArea = saved ? geofenceBoundary(saved) : null
 
-  return <>
-    <Card>
-      <section aria-labelledby={heading}>
-        <h2 id={heading}>Location map</h2>
-        <StreetMap location={location} fresh={fresh} savedArea={savedArea} draft={overlay}
-          ready={Boolean(snapshot) && (!paired || Boolean(locationFeed.report) || locationFeed.failed)}
-          disabled={!snapshot || writing} onPick={(point) => edit(pickDraftPoint(editor.draft, point))} />
-        {locationFeed.failed && <p role="alert">Location could not be refreshed. Retrying…</p>}
-        {location ? <div>
-          <h3>{fresh ? 'Current location' : 'Last known location'}</h3>
-          <p>{location.lat}, {location.lon}</p>
-          <p>Updated <time dateTime={location.updatedAt}>{formatTimestamp(location.updatedAt)}</time></p>
-        </div> : <>
-          {!paired && <p>Pair a device to see your child's location.</p>}
-          {paired && !locationFeed.report && !locationFeed.failed && <p role="status">Loading location…</p>}
-          {paired && locationFeed.report?.locationStatus === 'UNAVAILABLE' && <p>No location has been received.</p>}
+  const locationDetails = <>
+    {locationFeed.failed && <Notice tone="warning" role="alert">Location could not be refreshed. Retrying…</Notice>}
+    {location ? <div className={styles.location}>
+      <h3>{fresh ? 'Current location' : 'Last known location'}</h3>
+      <p>{location.lat}, {location.lon}</p>
+      <p className="muted">Updated <time dateTime={location.updatedAt}>{formatTimestamp(location.updatedAt)}</time></p>
+    </div> : <>
+      {!paired && <p>Pair a device to see your child's location.</p>}
+      {paired && !locationFeed.report && !locationFeed.failed && <p role="status">Loading location…</p>}
+      {paired && locationFeed.report?.locationStatus === 'UNAVAILABLE' && <p>No location has been received.</p>}
+    </>}
+  </>
+
+  return <div className={styles.layout}>
+    <Card className={styles.status}>
+      <section aria-labelledby={statusHeading} className={styles.region}>
+        <h2 id={statusHeading}>Status</h2>
+        {snapshot ? <MonitoringControl enabled={snapshot.monitoringEnabled} result={displayedResult} hasGeofence={Boolean(saved)}
+          busy={writing} failed={geofenceFeed.failed} error={monitoringError} onToggle={() => void toggleMonitoring()}>
+          {locationDetails}
+        </MonitoringControl> : <>
+          {geofenceFeed.failed ? <Notice tone="warning" role="alert">The allowed area could not be loaded. Retrying…</Notice>
+            : <p role="status">Loading allowed area…</p>}
+          {locationDetails}
         </>}
       </section>
     </Card>
-    {!snapshot && <Card>
-      {geofenceFeed.failed ? <p role="alert">The allowed area could not be loaded. Retrying…</p> : <p role="status">Loading allowed area…</p>}
-    </Card>}
-    {snapshot && <>
-      <MonitoringControl enabled={snapshot.monitoringEnabled} result={displayedResult} hasGeofence={Boolean(saved)}
-        busy={writing} failed={geofenceFeed.failed} error={monitoringError} onToggle={() => void toggleMonitoring()} />
-      <GeofenceEditor saved={saved} draft={editor.draft} dirty={editor.dirty} busy={writing} error={editorError} notice={notice}
-        onChange={edit} onSave={() => void save()} onDiscard={() => resetEditor(saved)} />
-    </>}
-  </>
+    <Card className={styles.map}>
+      <section aria-labelledby={mapHeading} className={styles.region}>
+        <h2 id={mapHeading}>Location map</h2>
+        <StreetMap location={location} fresh={fresh} savedArea={savedArea} draft={overlay}
+          ready={Boolean(snapshot) && (!paired || Boolean(locationFeed.report) || locationFeed.failed)}
+          disabled={!snapshot || writing} onPick={(point) => edit(pickDraftPoint(editor.draft, point))} />
+      </section>
+    </Card>
+    <section aria-labelledby={setupHeading} className={styles.setup}>
+      <h2 id={setupHeading}>Set up</h2>
+      {snapshot && <GeofenceEditor saved={saved} draft={editor.draft} dirty={editor.dirty} busy={writing} error={editorError} notice={notice}
+        onChange={edit} onSave={() => void save()} onDiscard={() => resetEditor(saved)} />}
+      {setup}
+    </section>
+  </div>
 }

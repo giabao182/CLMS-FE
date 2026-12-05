@@ -4,6 +4,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { Button, ButtonLink } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Input } from '../../components/ui/Input'
+import { Notice } from '../../components/ui/Notice'
 import { api, ApiError, errorText } from '../../shared/api/client'
 import type { ActiveAlert, ChildProfile } from '../../shared/api/types'
 import { useSession } from '../../shared/sessionContext'
@@ -92,30 +93,27 @@ function ChildProfileEditor({ childId }: { childId: string }) {
   }
 
   return <>
-    <div className={styles.heading}>
-      <PageHeader title={load.phase === 'ready' ? load.profile.displayName : 'Child profile'}
-        description="Manage this profile, pair your child's device, see their location, and set up the allowed area and monitoring."
-        action={<ButtonLink to="/dashboard" variant="secondary">Back to overview</ButtonLink>} />
-    </div>
+    <PageHeader title={load.phase === 'ready' ? load.profile.displayName : 'Child profile'}
+      description="Manage this profile, pair your child's device, see their location, and set up the allowed area and monitoring."
+      action={<ButtonLink to="/dashboard" variant="secondary">Back to overview</ButtonLink>} />
     {load.phase === 'ready' && alert && <OutOfAreaBanner key={alert.id} childName={load.profile.displayName} alert={alert} />}
     {load.phase === 'loading' && <p role="status">Loading child profile…</p>}
     {load.phase === 'error' && <Card>
-      <p role="alert">{errorText(load.error)}</p>
+      <Notice tone="danger" role="alert">{errorText(load.error)}</Notice>
       {!(load.error instanceof ApiError && load.error.status === 404) && <Button variant="secondary" onClick={() => {
         setLoad({ phase: 'loading' })
         setAttempt((value) => value + 1)
       }}>Try again</Button>}
     </Card>}
-    {load.phase === 'ready' && <div className={styles.profileSections}>
-      <Card>
+    {load.phase === 'ready' && <ChildDevice profile={load.profile} onUnavailable={markUnavailable} onAlertChange={syncAlert}
+      nameForm={<Card>
+        <h3>Profile name</h3>
         <form className={styles.form} noValidate onSubmit={(event) => void save(event)} aria-busy={saving}>
           <Input label="Display name" name="displayName" value={name} readOnly={saving}
             error={error} onChange={(event) => setName(event.target.value)} required />
           <Button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save name'}</Button>
-          {notice && <p role="status">{notice}</p>}
+          {notice && <Notice tone="success" role="status">{notice}</Notice>}
         </form>
-      </Card>
-      <ChildDevice profile={load.profile} onUnavailable={markUnavailable} onAlertChange={syncAlert} />
-    </div>}
+      </Card>} />}
   </>
 }

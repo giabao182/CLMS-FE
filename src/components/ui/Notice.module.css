@@ -1,0 +1,20 @@
+.notice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid currentColor;
+  border-left-width: var(--accent-width);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+
+.notice > svg { grid-row: 1; margin-top: 0.15em; }
+.title { grid-column: 2; font-size: var(--text-lg); color: inherit; }
+.body { grid-column: 2; display: grid; gap: var(--space-1); color: var(--color-text); font-size: var(--text-sm); }
+.notice:not(:has(.title)) .body { grid-row: 1; }
+
+.info { color: var(--color-info); background: var(--color-info-soft); }
+.success { color: var(--color-inside); background: var(--color-inside-soft); }
+.warning { color: var(--color-unknown); background: var(--color-unknown-soft); }
+.danger { color: var(--color-outside); background: var(--color-outside-soft); }

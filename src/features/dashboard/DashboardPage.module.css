@@ -1,3 +1,10 @@
-.profileName {
-  overflow-wrap: anywhere;
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min-width)), 1fr));
+  gap: var(--space-4);
 }
+
+.child { grid-template-rows: 1fr auto; gap: var(--space-6); }
+.child > a { justify-self: start; }
+.profileName { overflow-wrap: anywhere; }
+.notice { margin-bottom: var(--space-4); }
