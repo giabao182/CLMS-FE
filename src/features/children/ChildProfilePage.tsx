@@ -10,9 +10,8 @@ import type { ActiveAlert, ChildProfile } from '../../shared/api/types'
 import { useSession } from '../../shared/sessionContext'
 import { OutOfAreaBanner } from '../alerts/OutOfAreaBanner'
 import { ChildDevice } from './ChildDevice'
+import { invalidDisplayName, validDisplayName } from './displayName'
 import styles from './ChildProfilePage.module.css'
-
-const invalidName = 'Enter a display name with 1–100 characters.'
 
 type ProfileLoad = { phase: 'loading' } | { phase: 'ready'; profile: ChildProfile } | { phase: 'error'; error: unknown }
 
@@ -60,10 +59,10 @@ function ChildProfileEditor({ childId }: { childId: string }) {
   const save = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (pendingSave.current) return
-    const displayName = name.trim()
+    const displayName = validDisplayName(name)
     setNotice('')
-    if (!displayName || displayName.length > 100) {
-      setError(invalidName)
+    if (!displayName) {
+      setError(invalidDisplayName)
       return
     }
 
@@ -84,7 +83,7 @@ function ChildProfileEditor({ childId }: { childId: string }) {
       if (failure instanceof ApiError && failure.status === 404) {
         setLoad({ phase: 'error', error: failure })
       } else {
-        setError(failure instanceof ApiError && failure.status === 400 ? invalidName : errorText(failure))
+        setError(failure instanceof ApiError && failure.status === 400 ? invalidDisplayName : errorText(failure))
       }
     } finally {
       if (pendingSave.current === controller) pendingSave.current = null

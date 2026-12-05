@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import { api, ApiError } from '../src/shared/api/client.ts'
 import { createSessionController } from '../src/shared/sessionController.ts'
 import { addChildPath, childProfilePath, pageTitle } from '../src/app/navigation.ts'
+import { invalidDisplayName, validDisplayName } from '../src/features/children/displayName.ts'
 import { bearingDegrees, destinationPoint, geofenceBoundary } from '../src/shared/geofenceGeometry.ts'
 import { centerTarget, initialView, mapPath, mapPoint, markerLabel, tileSettings } from '../src/shared/streetMapView.ts'
 import { draftFromGeofence, draftOverlay, dragCircleCenter, dragCircleEdge, parseDraft, pickDraftPoint } from '../src/features/geofences/geofenceDraft.ts'
@@ -301,10 +302,17 @@ test('a four-point draft fills the selected point from the map and leaves geomet
   assert.equal(parseDraft({ ...reloaded, type: 'CIRCLE' }).geofence, undefined)
 })
 
-test('the add child page has its own route and title ahead of child profiles', () => {
-  assert.equal(addChildPath, '/dashboard/children/new')
-  assert.equal(pageTitle('/dashboard/children/new'), 'Add child')
-  assert.equal(pageTitle('/dashboard/children/news'), 'Child profile')
+test('the add child page has its own route and title outside the child profile links', () => {
+  assert.equal(addChildPath, '/dashboard/add-child')
+  assert.equal(pageTitle('/Dashboard/Add-Child/'), 'Add child')
+  assert.equal(pageTitle('/dashboard/children/add-child'), 'Child profile')
+})
+
+test('creating and renaming share one display name rule', () => {
+  assert.equal(validDisplayName('  Minh Anh  '), 'Minh Anh')
+  assert.equal(validDisplayName('x'.repeat(100)), 'x'.repeat(100))
+  for (const name of ['', '   ', 'x'.repeat(101)]) assert.equal(validDisplayName(name), null)
+  assert.equal(invalidDisplayName, 'Enter a display name with 1–100 characters.')
 })
 
 test('creating a child posts only the display name to the children collection', async () => {

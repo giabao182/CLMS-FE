@@ -6,7 +6,7 @@ const pageTitles: Record<string, string> = {
   '/dashboard': 'Children overview',
 }
 
-export const addChildPath = '/dashboard/children/new'
+export const addChildPath = '/dashboard/add-child'
 export const childProfileRoute = '/dashboard/children/:childId'
 export const childProfilePath = (id: string) => generatePath(childProfileRoute, { childId: id })
 

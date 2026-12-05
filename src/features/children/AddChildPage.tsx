@@ -8,9 +8,8 @@ import { Input } from '../../components/ui/Input'
 import { Notice } from '../../components/ui/Notice'
 import { api, ApiError, errorText } from '../../shared/api/client'
 import { useSession } from '../../shared/sessionContext'
+import { invalidDisplayName, validDisplayName } from './displayName'
 import styles from './AddChildPage.module.css'
-
-const invalidName = 'Enter a display name with 1–100 characters.'
 
 export function AddChildPage() {
   const { addChild } = useSession()
@@ -26,10 +25,10 @@ export function AddChildPage() {
   const create = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (pending.current) return
-    const displayName = name.trim()
+    const displayName = validDisplayName(name)
     setFailure('')
-    if (!displayName || displayName.length > 100) {
-      setNameError(invalidName)
+    if (!displayName) {
+      setNameError(invalidDisplayName)
       return
     }
 
@@ -44,7 +43,7 @@ export function AddChildPage() {
       navigate(childProfilePath(profile.id), { replace: true })
     } catch (error) {
       if (controller.signal.aborted) return
-      if (error instanceof ApiError && error.status === 400) setNameError(invalidName)
+      if (error instanceof ApiError && error.status === 400) setNameError(invalidDisplayName)
       else setFailure(errorText(error))
       pending.current = null
       setCreating(false)

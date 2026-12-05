@@ -50,7 +50,7 @@ node tests/smoke-scrum-21.mjs
 | Sign in | `/login` |
 | Sign up | `/register` |
 | Children overview | `/dashboard` |
-| Add child | `/dashboard/children/new` |
+| Add child | `/dashboard/add-child` |
 | Child profile | `/dashboard/children/:childId` |
 
 ## Tổ chức và cách chia việc

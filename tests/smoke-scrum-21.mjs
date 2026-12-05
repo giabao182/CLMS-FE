@@ -49,15 +49,19 @@ await withDemoBrowser(async ({ back, click, evaluate, fill, go, hasText, onPage,
   await signIn(emailA)
   await waitText('No child profiles')
 
-  await click('Add child')
-  await onPage('/dashboard/children/new')
+  assert.equal(await evaluate(`(() => {
+    const links = [...document.querySelectorAll('main a')].filter((node) => node.textContent.trim() === 'Add child')
+    links.at(-1).click()
+    return links.length
+  })()`), 2, 'the header and the empty-state card both offer Add child')
+  await onPage('/dashboard/add-child')
   assert.equal(await evaluate('document.title'), 'Add child | CLMS')
   await waitText("You can pair their device on the next page.")
   await click('Cancel')
   await onPage('/dashboard')
   await waitText('No child profiles')
   await click('Add child')
-  await onPage('/dashboard/children/new')
+  await onPage('/dashboard/add-child')
 
   await click('Create profile')
   await wait(fieldError, 'blank name error on the field')
@@ -72,7 +76,7 @@ await withDemoBrowser(async ({ back, click, evaluate, fill, go, hasText, onPage,
     form.requestSubmit()
     form.requestSubmit()
   })()`)
-  await wait(`/^\\/dashboard\\/children\\/(?!new$)[^/]+$/.test(location.pathname) && document.querySelector('h1')?.textContent === 'Minh Anh'`, 'new child profile')
+  await wait(`/^\\/dashboard\\/children\\/[^/]+$/.test(location.pathname) && document.querySelector('h1')?.textContent === 'Minh Anh'`, 'new child profile')
   const created = await storedChildren()
   assert.equal(created.length, 1, 'a double submit creates one profile')
   assert.equal(decodeURIComponent(await evaluate('location.pathname.split("/").at(-1)')), created[0].id)
@@ -82,7 +86,7 @@ await withDemoBrowser(async ({ back, click, evaluate, fill, go, hasText, onPage,
   assert.deepEqual(await listedNames(), ['Minh Anh'])
 
   await click('Add child')
-  await onPage('/dashboard/children/new')
+  await onPage('/dashboard/add-child')
   await fill('displayName', 'An')
   await click('Create profile')
   await wait(`document.querySelector('h1')?.textContent === 'An'`, 'second child profile')
@@ -109,12 +113,12 @@ await withDemoBrowser(async ({ back, click, evaluate, fill, go, hasText, onPage,
   if (reached('layout')) {
     for (const width of [390, 1280]) {
       await send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: false })
-      await go('/dashboard/children/new')
-      await onPage('/dashboard/children/new')
+      await go('/dashboard/add-child')
+      await onPage('/dashboard/add-child')
       await waitText('Display name')
       assert.equal(await evaluate('document.documentElement.scrollWidth <= window.innerWidth'), true, `Add child fits ${width} px`)
       await evaluate(`[...document.querySelectorAll('main a')].find((node) => node.textContent.trim() === 'Back to overview').focus()`)
-      for (const name of ['displayName', 'Create profile']) {
+      for (const name of ['displayName', 'Create profile', 'Cancel']) {
         for (const type of ['keyDown', 'keyUp']) {
           await send('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
         }
