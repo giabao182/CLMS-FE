@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router'
+import { matchPath, useLocation } from 'react-router'
 import { ButtonLink } from '../../components/ui/Button'
-import { childProfilePath } from '../../app/navigation'
+import { childProfilePath, childProfileRoute } from '../../app/navigation'
 import { api } from '../../shared/api/client'
 import { useRefreshLoop } from '../../shared/useRefreshLoop'
 import { type AlertRead, maxAlertReadAge, visibleAlerts } from './openAlerts'
@@ -35,8 +35,10 @@ function useOpenAlerts() {
 }
 
 export function AlertBar({ profileAlert }: { profileAlert: ProfileAlert | null }) {
-  const alerts = mergeAlerts(useOpenAlerts(), profileAlert)
+  const polled = useOpenAlerts()
   const { pathname } = useLocation()
+  const openProfile = matchPath(childProfileRoute, pathname)?.params.childId ?? null
+  const alerts = mergeAlerts(polled, openProfile, profileAlert)
   const bar = useRef<HTMLElement>(null)
 
   useLayoutEffect(() => {
@@ -59,7 +61,7 @@ export function AlertBar({ profileAlert }: { profileAlert: ProfileAlert | null }
     {alerts.map((alert) => {
       const profile = childProfilePath(alert.childId)
       return <OutOfAreaBanner key={alert.id} alert={alert}
-        action={pathname === profile ? undefined : <ButtonLink to={profile} variant="secondary">View profile</ButtonLink>} />
+        action={alert.childId === openProfile ? undefined : <ButtonLink to={profile} variant="secondary">View profile</ButtonLink>} />
     })}
   </section>
 }
