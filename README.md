@@ -42,6 +42,7 @@ node tests/smoke-scrum-19.mjs
 node tests/smoke-scrum-20.mjs
 node tests/smoke-scrum-21.mjs
 node tests/smoke-scrum-22.mjs
+node tests/smoke-scrum-32.mjs
 ```
 
 `build` typechecks the app and writes `dist/`. The browser smoke tests require a compiled backend and Chrome. Set `CLMS_TEST_CHROME` if Chrome is installed elsewhere. Each suite starts isolated loopback processes and uses a temporary SQLite database. The SCRUM-14 to SCRUM-18 suites send controlled reports through the existing Arduino webhook. Headless Chrome serves a blank tile for every OpenStreetMap request, so the suites never contact the tile servers. A deployed build needs same-origin API forwarding and an SPA fallback for UI routes.
