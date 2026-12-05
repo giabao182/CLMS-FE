@@ -27,6 +27,7 @@
   --color-map-marker-stale: #64748b;
 
   --font-sans: 'Inter Variable', 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-mono: Consolas, 'Cascadia Mono', Menlo, monospace;
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;
@@ -79,6 +80,8 @@
   --map-height: 360px;
   --map-height-compact: 280px;
   --topbar-height: 64px;
+  --qr-size: 14rem;
+  --recovery-code-width: 9rem;
 
   --z-map-overlay: 500;
   --z-alert-bar: 1100;

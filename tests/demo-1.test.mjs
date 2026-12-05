@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import { test } from 'node:test'
-import { api, ApiError } from '../src/shared/api/client.ts'
+import { api, ApiError, errorText } from '../src/shared/api/client.ts'
 import { createSessionController } from '../src/shared/sessionController.ts'
-import { addChildPath, childProfilePath, pageTitle } from '../src/app/navigation.ts'
+import { addChildPath, childProfilePath, pageTitle, securityPath } from '../src/app/navigation.ts'
+import { qrModules } from '../src/features/security/qrModules.ts'
 import { invalidDisplayName, validDisplayName } from '../src/features/children/displayName.ts'
 import { bearingDegrees, destinationPoint, geofenceBoundary } from '../src/shared/geofenceGeometry.ts'
 import { centerTarget, initialView, mapPath, mapPoint, markerLabel, tileSettings } from '../src/shared/streetMapView.ts'
@@ -181,6 +182,89 @@ test('open alerts and browser notifications use the parent API and send only the
   } finally {
     globalThis.fetch = originalFetch
   }
+})
+
+test('two-step verification uses the parent API and sends only the documented fields', async () => {
+  const originalFetch = globalThis.fetch
+  const requests = []
+  const responses = {
+    '/auth/login': () => Response.json({ secondFactorRequired: true }),
+    '/auth/second-factor': () => Response.json({ id: 'p', email: 'parent@example.test' }),
+    '/auth/two-step': (method) => method === 'GET' ? Response.json({ enabled: true, recoveryCodesLeft: 9 }) : new Response(null, { status: 204 }),
+    '/auth/two-step/enrollment': () => Response.json({ secret: 'ABCD', uri: 'otpauth://totp/CLMS:p?secret=ABCD' }),
+    '/auth/two-step/confirmation': () => Response.json({ recoveryCodes: ['AAAAA-BBBBB'] }),
+  }
+  const events = []
+  globalThis.window = new EventTarget()
+  window.addEventListener('clms-session-changed', () => events.push('changed'))
+  globalThis.fetch = async (path, options) => {
+    requests.push({ path, ...options })
+    return responses[path](options.method)
+  }
+  try {
+    assert.deepEqual(await api.login('parent@example.test', 'password'), { secondFactorRequired: true })
+    assert.deepEqual(await api.secondFactor({ code: '123456' }), { id: 'p', email: 'parent@example.test' })
+    assert.deepEqual(await api.secondFactor({ recoveryCode: 'AAAAA-BBBBB', extra: true }), { id: 'p', email: 'parent@example.test' })
+    assert.deepEqual(await api.twoStep(), { enabled: true, recoveryCodesLeft: 9 })
+    assert.deepEqual(await api.startTwoStep(), { secret: 'ABCD', uri: 'otpauth://totp/CLMS:p?secret=ABCD' })
+    assert.deepEqual(await api.confirmTwoStep('123456'), ['AAAAA-BBBBB'])
+    assert.equal(await api.turnOffTwoStep('password', { code: '654321', extra: true }), undefined)
+    assert.deepEqual(requests.map(({ path, method }) => ({ path, method })), [
+      { path: '/auth/login', method: 'POST' },
+      { path: '/auth/second-factor', method: 'POST' },
+      { path: '/auth/second-factor', method: 'POST' },
+      { path: '/auth/two-step', method: 'GET' },
+      { path: '/auth/two-step/enrollment', method: 'POST' },
+      { path: '/auth/two-step/confirmation', method: 'POST' },
+      { path: '/auth/two-step', method: 'DELETE' },
+    ])
+    assert.deepEqual(requests.map(({ body }) => body && JSON.parse(body)), [
+      { email: 'parent@example.test', password: 'password' },
+      { code: '123456' },
+      { recoveryCode: 'AAAAA-BBBBB' },
+      undefined,
+      undefined,
+      { code: '123456' },
+      { password: 'password', code: '654321' },
+    ])
+    assert.deepEqual(events, ['changed', 'changed', 'changed'])
+  } finally {
+    globalThis.fetch = originalFetch
+    delete globalThis.window
+  }
+})
+
+test('a wrong second-factor code does not expire the session and a refusal reports the wait', async () => {
+  const originalFetch = globalThis.fetch
+  let expired = 0
+  globalThis.window = new EventTarget()
+  window.addEventListener('clms-session-expired', () => { expired++ })
+  globalThis.fetch = async (path) => path === '/auth/second-factor'
+    ? new Response(null, { status: 401 })
+    : new Response(null, { status: 429, headers: { 'Retry-After': '125' } })
+  try {
+    await assert.rejects(api.secondFactor({ code: '123456' }), (error) => error instanceof ApiError && error.status === 401)
+    assert.equal(expired, 0)
+    const refusal = await api.twoStep().catch((error) => error)
+    assert.equal(refusal.retryAfterSeconds, 125)
+    assert.equal(errorText(refusal), 'Too many attempts. Try again in 3 minutes.')
+    assert.equal(errorText(new ApiError(429)), 'Too many attempts. Wait a few minutes and try again.')
+  } finally {
+    globalThis.fetch = originalFetch
+    delete globalThis.window
+  }
+})
+
+test('the security page has its own title', () => {
+  assert.equal(pageTitle(securityPath), 'Security')
+})
+
+test('the authenticator QR code is a square grid of dark modules for the setup URI', () => {
+  const grid = qrModules('otpauth://totp/CLMS:parent%40example.test?secret=JBSWY3DPEHPK3PXP&issuer=CLMS')
+  assert.ok(grid.size >= 21)
+  assert.equal(grid.dark.length, grid.size * grid.size)
+  assert.ok(grid.dark.some(Boolean) && grid.dark.some((module) => !module))
+  assert.deepEqual(grid.dark.slice(0, 7), [true, true, true, true, true, true, true])
 })
 
 test('the alert bar shows alerts only while the last successful read is under five seconds old', () => {

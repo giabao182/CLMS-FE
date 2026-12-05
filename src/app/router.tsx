@@ -8,7 +8,8 @@ import { DashboardPage } from '../features/dashboard/DashboardPage'
 import { AddChildPage } from '../features/children/AddChildPage'
 import { ChildProfilePage } from '../features/children/ChildProfilePage'
 import { NotFoundPage } from '../features/not-found/NotFoundPage'
-import { addChildPath, childProfileRoute, pageTitle } from './navigation'
+import { SecurityPage } from '../features/security/SecurityPage'
+import { addChildPath, childProfileRoute, pageTitle, securityPath } from './navigation'
 import { SessionProvider } from './SessionProvider'
 import { SessionGuard } from './SessionGuard'
 
@@ -39,6 +40,7 @@ export function AppRouter() {
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path={addChildPath} element={<AddChildPage />} />
               <Route path={childProfileRoute} element={<ChildProfilePage />} />
+              <Route path={securityPath} element={<SecurityPage />} />
             </Route>
           </Route>
         </Routes>
