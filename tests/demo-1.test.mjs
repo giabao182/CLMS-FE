@@ -59,7 +59,7 @@ test('pairing and location use the encoded child path and send only the pairing 
   const originalFetch = globalThis.fetch
   const id = 'child/a?'
   const pairing = { deviceId: 'device', thingId: 'thing', pairedAt: '2026-01-01T00:00:00.000Z' }
-  const location = { childId: id, locationStatus: 'UNAVAILABLE', location: null }
+  const location = { childId: id, locationStatus: 'UNAVAILABLE', location: null, freshForMs: null }
   const requests = []
   globalThis.fetch = async (path, options) => {
     requests.push({ path, ...options })
@@ -68,7 +68,7 @@ test('pairing and location use the encoded child path and send only the pairing 
   try {
     assert.deepEqual(await api.pairing(id), pairing)
     assert.deepEqual(await api.pair(id, '0123456789AB'), pairing)
-    assert.deepEqual(await api.location(id), { report: location, freshForMs: null })
+    assert.deepEqual(await api.location(id), { ...location, deadline: null })
     assert.deepEqual(requests.map(({ path, method, credentials, body }) => ({ path, method, credentials, body })), [
       { path: '/children/child%2Fa%3F/pairing', method: 'GET', credentials: 'same-origin', body: undefined },
       { path: '/children/child%2Fa%3F/pairing', method: 'POST', credentials: 'same-origin', body: '{"code":"0123456789AB"}' },
@@ -79,17 +79,56 @@ test('pairing and location use the encoded child path and send only the pairing 
   }
 })
 
-test('the location fallback uses server time and preserves the Cloud timestamp', async () => {
+async function withSlowResponses(respond, run) {
   const originalFetch = globalThis.fetch
-  const report = {
-    childId: childA.id, locationStatus: 'FRESH', location: { lat: 10.77, lon: 106.66, updatedAt: '2026-01-01T00:00:00.125Z' },
+  let now = 1000
+  Object.defineProperty(performance, 'now', { value: () => now, configurable: true, writable: true })
+  globalThis.fetch = async (path, options) => {
+    now += 300
+    return respond(path, options)
   }
-  globalThis.fetch = async () => Response.json(report, { headers: { Date: 'Thu, 01 Jan 2026 00:00:04 GMT' } })
   try {
-    assert.deepEqual(await api.location(childA.id), { report, freshForMs: 1126 })
+    await run()
   } finally {
     globalThis.fetch = originalFetch
+    delete performance.now
   }
+}
+
+test('the location deadline counts the backend freshness from when the request was sent, whatever the Date header says', async () => {
+  const report = {
+    childId: childA.id, locationStatus: 'FRESH', location: { lat: 10.77, lon: 106.66, updatedAt: '2026-01-01T00:00:00.125Z' },
+    freshForMs: 2500,
+  }
+  for (const headers of [{ Date: 'Thu, 01 Jan 2026 00:00:00 GMT' }, {}]) {
+    await withSlowResponses(() => Response.json(report, { headers }), async () => {
+      assert.deepEqual(await api.location(childA.id), { ...report, deadline: 3500 })
+    })
+  }
+  const lastKnown = { ...report, locationStatus: 'LAST_KNOWN', freshForMs: null }
+  await withSlowResponses(() => Response.json(lastKnown), async () => {
+    assert.deepEqual(await api.location(childA.id), { ...lastKnown, deadline: null })
+  })
+  const nearlyExpired = { ...report, freshForMs: 300 }
+  await withSlowResponses(() => Response.json(nearlyExpired), async () => {
+    assert.deepEqual(await api.location(childA.id), { ...nearlyExpired, deadline: null }, 'A deadline that passed before the response arrived is already expired')
+  })
+})
+
+test('geofence snapshots and open alerts carry a deadline from when the request was sent', async () => {
+  const circle = { type: 'CIRCLE', center: { lat: 10.77, lon: 106.66 }, radiusMeters: 100 }
+  const inside = { childId: childA.id, geofence: circle, monitoringEnabled: true, result: 'INSIDE', freshForMs: 4000, activeAlert: null, monitoringWarning: null }
+  const unknown = { ...inside, result: 'UNKNOWN', freshForMs: null }
+  const openAlert = { id: 'alert', childId: 'a', childName: 'Demo Child A', location: { lat: 1, lon: 2, updatedAt: '2026-01-01T00:00:00.000Z' }, freshForMs: 700 }
+  let snapshot = inside
+  await withSlowResponses((path) => Response.json(path === '/notifications/alerts' ? [openAlert] : snapshot), async () => {
+    assert.deepEqual(await api.geofence(childA.id), { ...inside, deadline: 5000 })
+    assert.deepEqual(await api.saveGeofence(childA.id, circle), { ...inside, deadline: 5300 })
+    assert.deepEqual(await api.setMonitoring(childA.id, true), { ...inside, deadline: 5600 })
+    snapshot = unknown
+    assert.deepEqual(await api.geofence(childA.id), { ...unknown, deadline: null })
+    assert.deepEqual(await api.alerts(), [{ ...openAlert, deadline: 2900 }])
+  })
 })
 
 test('the parent API discards a location response for a different child', async () => {
@@ -106,16 +145,16 @@ test('geofence requests use the encoded child path and send only the documented 
   const originalFetch = globalThis.fetch
   const id = 'child/a?'
   const circle = { type: 'CIRCLE', center: { lat: 10.77, lon: 106.66 }, radiusMeters: 100 }
-  const snapshot = { childId: id, geofence: circle, monitoringEnabled: true, result: 'UNKNOWN', activeAlert: null }
+  const snapshot = { childId: id, geofence: circle, monitoringEnabled: true, result: 'UNKNOWN', freshForMs: null, activeAlert: null }
   const requests = []
   globalThis.fetch = async (path, options) => {
     requests.push({ path, ...options })
     return Response.json(snapshot)
   }
   try {
-    assert.deepEqual(await api.geofence(id), snapshot)
-    assert.deepEqual(await api.saveGeofence(id, circle), snapshot)
-    assert.deepEqual(await api.setMonitoring(id, true), snapshot)
+    assert.deepEqual(await api.geofence(id), { ...snapshot, deadline: null })
+    assert.deepEqual(await api.saveGeofence(id, circle), { ...snapshot, deadline: null })
+    assert.deepEqual(await api.setMonitoring(id, true), { ...snapshot, deadline: null })
     assert.deepEqual(requests.map(({ path, method, credentials, cache, body }) => ({ path, method, credentials, cache, body })), [
       { path: '/children/child%2Fa%3F/geofence', method: 'GET', credentials: 'same-origin', cache: 'no-store', body: undefined },
       { path: '/children/child%2Fa%3F/geofence', method: 'PUT', credentials: 'same-origin', cache: 'no-store', body: JSON.stringify(circle) },
@@ -144,11 +183,11 @@ test('the parent API keeps an out-of-area alert for the requested child and disc
   const originalFetch = globalThis.fetch
   const circle = { type: 'CIRCLE', center: { lat: 10.77, lon: 106.66 }, radiusMeters: 100 }
   const alert = { id: 'alert-1', childId: childA.id, location: { lat: 10.8, lon: 106.7, updatedAt: '2026-01-01T00:00:00.125Z' } }
-  const outside = { childId: childA.id, geofence: circle, monitoringEnabled: true, result: 'OUTSIDE', activeAlert: alert }
+  const outside = { childId: childA.id, geofence: circle, monitoringEnabled: true, result: 'OUTSIDE', freshForMs: null, activeAlert: alert }
   let response = outside
   globalThis.fetch = async () => Response.json(response)
   try {
-    assert.deepEqual(await api.geofence(childA.id), outside)
+    assert.deepEqual(await api.geofence(childA.id), { ...outside, deadline: null })
     response = { ...outside, activeAlert: { ...alert, childId: childB.id } }
     await assert.rejects(api.geofence(childA.id), /Mismatched child response/)
     await assert.rejects(api.saveGeofence(childA.id, circle), /Mismatched child response/)
@@ -160,7 +199,7 @@ test('the parent API keeps an out-of-area alert for the requested child and disc
 test('open alerts and browser notifications use the parent API and send only the subscription fields', async () => {
   const originalFetch = globalThis.fetch
   const requests = []
-  const openAlert = { id: 'alert', childId: 'a', childName: 'Demo Child A', location: { lat: 1, lon: 2, updatedAt: '2026-01-01T00:00:00.000Z' } }
+  const openAlert = { id: 'alert', childId: 'a', childName: 'Demo Child A', location: { lat: 1, lon: 2, updatedAt: '2026-01-01T00:00:00.000Z' }, freshForMs: null }
   globalThis.fetch = async (path, options) => {
     requests.push({ path, ...options })
     if (path === '/notifications/alerts') return Response.json([openAlert])
@@ -169,7 +208,7 @@ test('open alerts and browser notifications use the parent API and send only the
   }
   const subscription = { endpoint: 'https://fcm.googleapis.com/fcm/send/a', expirationTime: null, keys: { p256dh: 'p', auth: 'a' } }
   try {
-    assert.deepEqual(await api.alerts(), [openAlert])
+    assert.deepEqual(await api.alerts(), [{ ...openAlert, deadline: null }])
     assert.equal(await api.pushKey(), 'key')
     assert.equal(await api.registerPush({ ...subscription, extra: true }), undefined)
     assert.equal(await api.removePush(subscription.endpoint), undefined)
@@ -269,11 +308,13 @@ test('the authenticator QR code is a square grid of dark modules for the setup U
   assert.deepEqual(grid.dark.slice(0, 7), [true, true, true, true, true, true, true])
 })
 
-test('the alert bar shows alerts only while the last successful read is under five seconds old', () => {
-  const alerts = [{ id: 'alert', childId: 'a', childName: 'Demo Child A', location: { lat: 1, lon: 2, updatedAt: '2026-01-01T00:00:00.000Z' } }]
+test('the alert bar shows each polled alert only before its own deadline', () => {
+  const alertFor = (id, deadline) => ({ id, childId: id, childName: id, location: { lat: 1, lon: 2, updatedAt: '2026-01-01T00:00:00.000Z' }, deadline })
+  const alerts = [alertFor('a', 3000), alertFor('b', 6000), alertFor('c', null)]
   assert.deepEqual(visibleAlerts(null, 1000), [])
-  assert.deepEqual(visibleAlerts({ alerts, readAt: 1000 }, 6000), alerts)
-  assert.deepEqual(visibleAlerts({ alerts, readAt: 1000 }, 6001), [])
+  assert.deepEqual(visibleAlerts(alerts, 2999), [alertFor('a', 3000), alertFor('b', 6000)])
+  assert.deepEqual(visibleAlerts(alerts, 3000), [alertFor('b', 6000)])
+  assert.deepEqual(visibleAlerts(alerts, 6000), [])
 })
 
 test('an open child profile decides its own alert in the alert bar', () => {
@@ -598,9 +639,22 @@ test('only the token stylesheet declares colours', async () => {
 test('monitoring view shows an interruption warning only from a current monitored snapshot', () => {
   const warning = { id: 'warning-1', startedAt: '2026-01-01T00:00:06.000Z', lastUpdatedAt: '2026-01-01T00:00:00.000Z' }
   const snapshot = { childId: 'child-1', geofence: null, monitoringEnabled: true, result: 'UNKNOWN', activeAlert: null, monitoringWarning: warning }
-  assert.deepEqual(monitoringView({ snapshot, refreshFailed: false, fresh: false }), { result: 'UNKNOWN', alert: null, warning })
-  assert.equal(monitoringView({ snapshot, refreshFailed: true, fresh: false }).warning, null)
-  assert.equal(monitoringView({ snapshot: { ...snapshot, monitoringEnabled: false }, refreshFailed: false, fresh: false }).warning, null)
-  assert.equal(monitoringView({ snapshot: { ...snapshot, monitoringWarning: null }, refreshFailed: false, fresh: false }).warning, null)
-  assert.equal(monitoringView({ snapshot: null, refreshFailed: false, fresh: false }).warning, null)
+  assert.deepEqual(monitoringView({ snapshot, refreshFailed: false, fresh: false, resultFresh: false }), { result: 'UNKNOWN', alert: null, warning })
+  assert.equal(monitoringView({ snapshot, refreshFailed: true, fresh: false, resultFresh: false }).warning, null)
+  assert.equal(monitoringView({ snapshot: { ...snapshot, monitoringEnabled: false }, refreshFailed: false, fresh: false, resultFresh: false }).warning, null)
+  assert.equal(monitoringView({ snapshot: { ...snapshot, monitoringWarning: null }, refreshFailed: false, fresh: false, resultFresh: false }).warning, null)
+  assert.equal(monitoringView({ snapshot: null, refreshFailed: false, fresh: false, resultFresh: false }).warning, null)
+})
+
+test('monitoring view shows INSIDE or OUTSIDE only while the result, the location, and the last read are all current', () => {
+  const alert = { id: 'alert', childId: 'child-1', location: { lat: 1, lon: 2, updatedAt: '2026-01-01T00:00:00.000Z' } }
+  const inside = { childId: 'child-1', geofence: null, monitoringEnabled: true, result: 'INSIDE', activeAlert: null, monitoringWarning: null }
+  const outside = { ...inside, result: 'OUTSIDE', activeAlert: alert }
+  const current = { refreshFailed: false, fresh: true, resultFresh: true }
+  assert.equal(monitoringView({ snapshot: inside, ...current }).result, 'INSIDE')
+  assert.deepEqual(monitoringView({ snapshot: outside, ...current }), { result: 'OUTSIDE', alert, warning: null })
+  for (const stale of [{ resultFresh: false }, { fresh: false }, { refreshFailed: true }]) {
+    assert.equal(monitoringView({ snapshot: inside, ...current, ...stale }).result, 'UNKNOWN')
+    assert.deepEqual(monitoringView({ snapshot: outside, ...current, ...stale }), { result: 'UNKNOWN', alert: null, warning: null })
+  }
 })

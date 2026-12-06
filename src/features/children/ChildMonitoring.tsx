@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { Card } from '../../components/ui/Card'
 import { Notice } from '../../components/ui/Notice'
 import { api, ApiError } from '../../shared/api/client'
-import type { ActiveAlert, Coordinates, Geofence, GeofenceSnapshot, MonitoringWarning } from '../../shared/api/types'
+import type { ActiveAlert, Coordinates, Expiring, Geofence, GeofenceSnapshot, MonitoringWarning } from '../../shared/api/types'
 import { geofenceBoundary } from '../../shared/geofenceGeometry'
 import { DeliveryStatusLine } from '../alerts/DeliveryStatusLine'
 import { GeofenceEditor } from '../geofences/GeofenceEditor'
@@ -71,11 +71,13 @@ export function ChildMonitoring({ childId, childName, pairedAt, setup, onUnavail
   }, [])
 
   const { location, fresh } = locationFeed
-  const { result: displayedResult, alert, warning } = monitoringView({ snapshot, refreshFailed: geofenceFeed.failed || !geofenceFeed.current, fresh })
+  const { result: displayedResult, alert, warning } = monitoringView({
+    snapshot, refreshFailed: geofenceFeed.failed || !geofenceFeed.current, fresh, resultFresh: geofenceFeed.resultFresh,
+  })
   useLayoutEffect(() => onAlertChange(alert), [alert, onAlertChange])
   useLayoutEffect(() => () => onAlertChange(null), [onAlertChange])
 
-  const writeSnapshot = async (write: (signal: AbortSignal) => Promise<GeofenceSnapshot>, onFailure: (failure: unknown) => void) => {
+  const writeSnapshot = async (write: (signal: AbortSignal) => Promise<Expiring<GeofenceSnapshot>>, onFailure: (failure: unknown) => void) => {
     if (pendingWrite.current) return null
     const controller = new AbortController()
     pendingWrite.current = controller

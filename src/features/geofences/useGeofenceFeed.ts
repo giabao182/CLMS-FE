@@ -1,11 +1,12 @@
 import { useCallback, useRef, useState } from 'react'
 import { api } from '../../shared/api/client'
-import type { GeofenceSnapshot } from '../../shared/api/types'
+import type { Expiring, GeofenceSnapshot } from '../../shared/api/types'
+import { useExpired } from '../../shared/useExpired'
 import { useRefreshLoop } from '../../shared/useRefreshLoop'
 
 interface GeofenceFeed {
   pairedAt: string | null
-  snapshot: GeofenceSnapshot | null
+  snapshot: Expiring<GeofenceSnapshot> | null
   failed: boolean
 }
 
@@ -26,10 +27,14 @@ export function useGeofenceFeed({ childId, pairedAt, onUnavailable }: {
   const onFailure = useCallback(() => setFeed((previous) => ({ ...previous, failed: true })), [])
   useRefreshLoop({ enabled: true, read, onUnavailable, onFailure })
 
-  const applyWrite = useCallback((snapshot: GeofenceSnapshot) => {
+  const applyWrite = useCallback((snapshot: Expiring<GeofenceSnapshot>) => {
     writeCount.current++
     setFeed({ pairedAt, snapshot, failed: false })
   }, [pairedAt])
 
-  return { snapshot: feed.snapshot, failed: feed.failed, current: feed.pairedAt === pairedAt, applyWrite }
+  const resultExpired = useExpired(feed.snapshot?.deadline ?? null)
+
+  return {
+    snapshot: feed.snapshot, failed: feed.failed, current: feed.pairedAt === pairedAt, resultFresh: !resultExpired, applyWrite,
+  }
 }

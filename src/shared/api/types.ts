@@ -60,6 +60,12 @@ export interface OpenAlert extends ActiveAlert {
   childName: string
 }
 
+export type Expiring<T> = T & { deadline: number | null }
+
+export interface PolledAlert extends OpenAlert {
+  freshForMs: number | null
+}
+
 export interface PushSubscriptionBody {
   endpoint: string
   expirationTime?: number | null
@@ -78,11 +84,13 @@ export interface GeofenceSnapshot {
   geofence: Geofence | null
   monitoringEnabled: boolean
   result: LocationStatus | null
+  freshForMs: number | null
   activeAlert: ActiveAlert | null
   monitoringWarning: MonitoringWarning | null
 }
 
 export type ChildLocationReport = { childId: string } & (
-  | { location: null; locationStatus: 'UNAVAILABLE' }
-  | { location: GpsPosition; locationStatus: 'FRESH' | 'LAST_KNOWN' }
+  | { location: null; locationStatus: 'UNAVAILABLE'; freshForMs: null }
+  | { location: GpsPosition; locationStatus: 'FRESH'; freshForMs: number }
+  | { location: GpsPosition; locationStatus: 'LAST_KNOWN'; freshForMs: null }
 )
