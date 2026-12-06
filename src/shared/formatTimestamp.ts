@@ -14,6 +14,6 @@ const vietnamParts = new Intl.DateTimeFormat('en-US', {
 export function formatTimestamp(value: string) {
   const date = new Date(value)
   if (!Number.isFinite(date.getTime())) return 'Unavailable timestamp'
-  const part = Object.fromEntries(vietnamParts.formatToParts(date).map(({ type, value }) => [type, value]))
-  return `${part.day} ${months[Number(part.month) - 1]} ${part.year}, ${part.hour}:${part.minute}:${part.second}`
+  const parts = Object.fromEntries(vietnamParts.formatToParts(date).map(({ type, value }) => [type, value]))
+  return `${parts.day} ${months[Number(parts.month) - 1]} ${parts.year}, ${parts.hour}:${parts.minute}:${parts.second}`
 }

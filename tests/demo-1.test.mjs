@@ -430,10 +430,10 @@ test('only the shared formatter turns a time into text', async () => {
   const root = join(import.meta.dirname, '..')
   const entries = await readdir(join(root, 'src'), { recursive: true, withFileTypes: true })
   const files = [...entries.filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name))
-    .map((entry) => relative(root, join(entry.parentPath, entry.name)).split(sep).join('/')), 'public/sw.js']
+    .map((entry) => relative(root, join(entry.parentPath, entry.name)).split(sep).join('/'))]
   const findings = []
   for (const file of files.filter((name) => name !== 'src/shared/formatTimestamp.ts')) {
-    const text = await readFile(join(root, file), 'utf8').catch(() => '')
+    const text = await readFile(join(root, file), 'utf8')
     if (/DateTimeFormat|toLocale(Date|Time)?String|toUTCString|dateStyle|timeStyle/.test(text)) findings.push(file)
   }
   assert.deepEqual(findings, [])

@@ -164,17 +164,14 @@ await withDemoBrowser(async (browser) => {
   const warning = { kind: 'GPS_LOSS', warningId: randomUUID(), childId: 'child/a?', childName: 'Demo Child A', lastUpdatedAt: '2026-01-01T03:04:05.000Z', lat: 10.8, lon: 106.7 }
   assert.deepEqual(await deliver(warning), {
     title: 'Location updates stopped for Demo Child A',
-    body: 'Last update 01 Jan 2026, 10:04:05.
-Last known location: 10.8, 106.7
-CLMS cannot tell where Demo Child A is now.',
+    body: 'Last update 01 Jan 2026, 10:04:05.\nLast known location: 10.8, 106.7\nCLMS cannot tell where Demo Child A is now.',
     tag: warning.warningId,
     requireInteraction: true,
     data: { url: '/dashboard/children/child%2Fa%3F' },
   })
   assert.deepEqual(await deliver({ ...warning, lastUpdatedAt: null, lat: null, lon: null }), {
     title: 'Location updates stopped for Demo Child A',
-    body: 'No location has been received.
-CLMS cannot tell where Demo Child A is now.',
+    body: 'No location has been received.\nCLMS cannot tell where Demo Child A is now.',
     tag: warning.warningId,
     requireInteraction: true,
     data: { url: '/dashboard/children/child%2Fa%3F' },
