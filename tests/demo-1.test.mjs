@@ -15,6 +15,7 @@ import { contrast, namedColour, nonTextPairs, rawColour, readTokens, textPairs, 
 import { monitoringFailureText, rejectedGeofence, saveFailureText } from '../src/features/geofences/geofenceMessages.ts'
 import { visibleAlerts } from '../src/features/alerts/openAlerts.ts'
 import { mergeAlerts } from '../src/features/alerts/profileAlert.ts'
+import { deliveryStatusText } from '../src/features/alerts/deliveryStatus.ts'
 import { monitoringView } from '../src/features/geofences/monitoringView.ts'
 
 const childA = { id: 'a', displayName: 'Demo Child A' }
@@ -284,6 +285,15 @@ test('an open child profile decides its own alert in the alert bar', () => {
   assert.deepEqual(mergeAlerts(polled, 'a', { childId: 'a', alert: null }), [alertFor('b', 'Bao')])
   assert.deepEqual(mergeAlerts([alertFor('b', 'Bao')], 'a', { childId: 'a', alert: alertFor('a', 'An', 'new') }),
     [alertFor('a', 'An', 'new'), alertFor('b', 'Bao')])
+})
+
+test('the delivery status names the browser notification and any fallback email', () => {
+  assert.equal(deliveryStatusText({ push: 'WAITING', email: null }), 'Browser notification: waiting to send')
+  assert.equal(deliveryStatusText({ push: 'SENT', email: null }), 'Browser notification: sent')
+  assert.equal(deliveryStatusText({ push: 'FAILED', email: null }), 'Browser notification: failed')
+  assert.equal(deliveryStatusText({ push: 'FAILED', email: 'WAITING' }), 'Browser notification: failed · Email waiting to send')
+  assert.equal(deliveryStatusText({ push: 'WAITING', email: 'SENT' }), 'Browser notification: waiting to send · Email sent')
+  assert.equal(deliveryStatusText({ push: 'FAILED', email: 'FAILED' }), 'Browser notification: failed · Email failed')
 })
 
 test('a protected 401 from a geofence write expires the session', async () => {
