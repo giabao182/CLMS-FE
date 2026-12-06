@@ -142,6 +142,8 @@ export const api = {
     const { pairing } = await request<{ pairing: Pairing }>(`${childPath(id)}/pairing`, 'POST', { code }, signal)
     return pairing
   },
+  unpair: (id: string, deviceId: string, signal?: AbortSignal) =>
+    request<void>(`${childPath(id)}/pairing`, 'DELETE', { deviceId }, signal),
   async location(id: string, signal?: AbortSignal) {
     const response = await requestResponse(`${childPath(id)}/location`, 'GET', undefined, signal)
     const report = await response.json() as ChildLocationReport

@@ -4,17 +4,19 @@ import type { ChildLocationReport } from '../../shared/api/types'
 import { useRefreshLoop } from '../../shared/useRefreshLoop'
 
 interface LocationView {
+  pairedAt: string | null
   report: ChildLocationReport | null
   failed: boolean
   deadline: number | null
 }
 
-export function useLocationFeed({ childId, enabled, onUnavailable }: {
+export function useLocationFeed({ childId, pairedAt, onUnavailable }: {
   childId: string
-  enabled: boolean
+  pairedAt: string | null
   onUnavailable: () => void
 }) {
-  const [view, setView] = useState<LocationView>({ report: null, failed: false, deadline: null })
+  const enabled = pairedAt !== null
+  const [view, setView] = useState<LocationView>({ pairedAt: null, report: null, failed: false, deadline: null })
   const [expiredTimestamp, setExpiredTimestamp] = useState<string | null>(null)
 
   const read = useCallback(async (signal: AbortSignal) => {
@@ -22,18 +24,19 @@ export function useLocationFeed({ childId, enabled, onUnavailable }: {
     if (signal.aborted) return
     const deadline = freshForMs === null ? null : performance.now() + freshForMs
     setView((previous) => {
-      const samePosition = previous.report?.location?.updatedAt === report.location?.updatedAt
+      const samePosition = previous.pairedAt === pairedAt && previous.report?.location?.updatedAt === report.location?.updatedAt
       return {
-        report, failed: false,
+        pairedAt, report, failed: false,
         deadline: samePosition && deadline !== null && previous.deadline !== null
           ? Math.min(deadline, previous.deadline) : deadline,
       }
     })
-  }, [childId])
+  }, [childId, pairedAt])
   const onFailure = useCallback(() => setView((previous) => ({ ...previous, failed: true })), [])
   useRefreshLoop({ enabled, read, onUnavailable, onFailure })
 
-  const report = enabled ? view.report : null
+  const current = enabled && view.pairedAt === pairedAt
+  const report = current ? view.report : null
   const freshTimestamp = report?.locationStatus === 'FRESH' ? report.location.updatedAt : null
   const deadline = view.deadline
 
@@ -54,7 +57,7 @@ export function useLocationFeed({ childId, enabled, onUnavailable }: {
   return {
     report,
     location: report?.location ?? null,
-    failed: enabled && view.failed,
+    failed: current && view.failed,
     fresh: Boolean(freshTimestamp && freshTimestamp !== expiredTimestamp && !view.failed),
   }
 }
