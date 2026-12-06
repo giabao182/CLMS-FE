@@ -7,6 +7,7 @@ export const excludedDetails = [
   { detail: 'server', pattern: /\bservers?\b/i },
   { detail: 'demo', pattern: /\bdemos?\b/i },
   { detail: 'geofence', pattern: /\bgeofences?\b/i, renderedOnly: true },
+  { detail: 'sign-in jargon', pattern: /\b(mfa|totp|otp|2fa|secret)\b/i, renderedOnly: true },
 ]
 
 export function excludedIn(text, { source = false } = {}) {

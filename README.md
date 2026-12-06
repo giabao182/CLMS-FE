@@ -45,6 +45,7 @@ node tests/smoke-scrum-20.mjs
 node tests/smoke-scrum-21.mjs
 node tests/smoke-scrum-22.mjs
 node tests/smoke-scrum-23.mjs
+node tests/smoke-scrum-32.mjs
 ```
 
 `build` typechecks the app and writes `dist/`. The browser smoke tests require a compiled backend and Chrome. Set `CLMS_TEST_CHROME` if Chrome is installed elsewhere. Each suite starts isolated loopback processes and uses a temporary SQLite database. The SCRUM-14 to SCRUM-18 suites send controlled reports through the existing Arduino webhook. The SCRUM-23 suite also starts the compiled watchdog. Headless Chrome serves a blank tile for every OpenStreetMap request, so the suites never contact the tile servers. A deployed build needs same-origin API forwarding and an SPA fallback for UI routes.
@@ -69,7 +70,8 @@ src/
     ui/                # Button/ButtonLink, Card, Input, Select, Checkbox, StatusBadge, Notice
     ...                # Brand, PageHeader
   features/
-    auth/              # Sign in, Sign up
+    auth/              # Sign in, Sign up, bước mã xác minh
+    security/          # Trang Security: xác minh hai bước
     dashboard/         # Children overview
     children/          # Add child, child profile, pairing, street map
     geofences/         # Allowed area editor, monitoring
@@ -83,7 +85,7 @@ src/
 - Tái sử dụng `components/ui` và token trong `styles/tokens.css`; không viết màu thô ngoài file token. Chỉ đưa vào shared khi component thực sự dùng chung. Thay API component dùng chung phải cập nhật tất cả nơi sử dụng, trao đổi với thành viên còn lại và chạy lint/build trước khi gửi PR.
 - Cách dùng từng component chung nằm trong bảng Components của [MASTER.md](design-system/clms/MASTER.md).
 - Liên kết/nút bấm dùng HTML semantic, focus rõ; điều hướng cập nhật title và focus vùng main, có skip link. Kiểm tra bằng bàn phím và kích thước desktop/mobile khi sửa layout.
-- Dùng CSS Modules; runtime gồm React, React DOM, React Router, Lucide, Leaflet/React Leaflet và font Inter tự host (`@fontsource-variable/inter`). Không thêm dependency hàng loạt.
+- Dùng CSS Modules; runtime gồm React, React DOM, React Router, Lucide, Leaflet/React Leaflet, `qrcode` (vẽ mã QR cài đặt) và font Inter tự host (`@fontsource-variable/inter`). Không thêm dependency hàng loạt.
 
 ## Quy ước nghiệp vụ cho các bước sau
 
@@ -93,6 +95,7 @@ src/
 - Phân biệt cảnh báo ra khỏi vùng và gián đoạn giám sát/không có vị trí đáng tin. Không tạo cảnh báo ra khỏi vùng khi giám sát đã tắt.
 - Khi triển khai bật giám sát phải kiểm tra vị trí ngay. Frontend không coi một tọa độ nhận được là bằng chứng `INSIDE`. Xác thực frontend không thay thế phân quyền backend.
 - Vùng cho phép (allowed area) là hình tròn theo tâm/bán kính hoặc vùng khép kín từ bốn điểm.
+- Xác minh hai bước: `/auth/login` có thể trả `{ "secondFactorRequired": true }`; khi đó trang đăng nhập hỏi mã ở `/auth/second-factor`. Khi xác nhận bật, backend đổi mã phiên của trình duyệt này, nên `confirmTwoStep` tăng `authEpoch` trước và sau yêu cầu để `401` của các yêu cầu đang chạy bằng cookie cũ không bị coi là hết phiên.
 
 ## Dependency audit đang hoãn
 
