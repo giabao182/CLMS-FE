@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHmac, randomUUID } from 'node:crypto'
-import { withDemoBrowser } from './demo-browser.mjs'
+import { cardGap, withDemoBrowser } from './demo-browser.mjs'
 import { excludedIn } from './parent-facing.mjs'
 
 const stages = ['turn-on', 'sign-in', 'recovery', 'turn-off']
@@ -67,6 +67,8 @@ await withDemoBrowser(async ({ click, evaluate, fill, go, onPage, origin, send, 
   assert.equal(registered.status, 201)
   await enterPassword()
   await onPage('/dashboard')
+  await waitText('Browser notifications')
+  assert.ok(await evaluate(cardGap('No child profiles')) >= 12, 'the overview separates the empty state from the notifications card')
   await openSecurity()
   assert.equal(await evaluate('document.title'), 'Security | CLMS')
   await waitText('Two-step verification is off.')
@@ -150,6 +152,9 @@ await withDemoBrowser(async ({ click, evaluate, fill, go, onPage, origin, send, 
   await click('Turn off')
   await waitText('Check your password and code, then try again.')
   await fill('password', password)
+  assert.equal(await evaluate(`document.querySelector('input[name=password]').type`), 'password')
+  await evaluate(`[...document.querySelectorAll('label')].find((node) => node.textContent.trim() === 'Show password').click()`)
+  assert.equal(await evaluate(`document.querySelector('input[name=password]').type`), 'text', 'Show password reveals the turn-off password')
   await fill('code', await freshCode())
   await click('Turn off')
   await waitText('Two-step verification is off.')
