@@ -234,7 +234,7 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, exp
   assert.equal(await evaluate('window.stalledLocationReads'), 1, 'Only one location request can be in flight')
   await evaluate('window.restoreFetch()')
   assert.deepEqual(await readLocation(), {
-    childId, locationStatus: 'LAST_KNOWN', location: { lat: 10.7705, lon: 106.6605, updatedAt: secondTime },
+    childId, locationStatus: 'LAST_KNOWN', freshForMs: null, location: { lat: 10.7705, lon: 106.6605, updatedAt: secondTime },
   })
 
   await evaluate('window.unskewClock = Date.now; Date.now = () => window.unskewClock() + 60000')

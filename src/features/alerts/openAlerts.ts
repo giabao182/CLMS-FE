@@ -1,12 +1,7 @@
-import type { OpenAlert } from '../../shared/api/types'
+import type { Expiring, PolledAlert } from '../../shared/api/types'
 
-export const maxAlertReadAge = 5000
+export type ExpiringAlert = Expiring<PolledAlert>
 
-export interface AlertRead {
-  alerts: OpenAlert[]
-  readAt: number
-}
-
-export function visibleAlerts(read: AlertRead | null, now: number): OpenAlert[] {
-  return read && now - read.readAt <= maxAlertReadAge ? read.alerts : []
+export function visibleAlerts(alerts: ExpiringAlert[] | null, now: number): ExpiringAlert[] {
+  return (alerts ?? []).filter(({ deadline }) => deadline !== null && now < deadline)
 }

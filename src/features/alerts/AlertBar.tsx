@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { matchPath, useLocation } from 'react-router'
 import { ButtonLink } from '../../components/ui/Button'
 import { childProfilePath, childProfileRoute } from '../../app/navigation'
 import { api } from '../../shared/api/client'
+import { useDeadline } from '../../shared/useExpired'
 import { useRefreshLoop } from '../../shared/useRefreshLoop'
-import { type AlertRead, maxAlertReadAge, visibleAlerts } from './openAlerts'
+import { type ExpiringAlert, visibleAlerts } from './openAlerts'
 import { mergeAlerts, type ProfileAlert } from './profileAlert'
 import { OutOfAreaBanner } from './OutOfAreaBanner'
 import styles from './AlertBar.module.css'
@@ -12,26 +13,25 @@ import styles from './AlertBar.module.css'
 const offsetProperty = '--alert-bar-offset'
 
 function useOpenAlerts() {
-  const [read, setRead] = useState<AlertRead | null>(null)
-  const [now, setNow] = useState(() => Date.now())
+  const [read, setRead] = useState<ExpiringAlert[] | null>(null)
+  const [now, setNow] = useState(() => performance.now())
   const load = useCallback(async (signal: AbortSignal) => {
     const alerts = await api.alerts(signal).catch((failure: unknown) => {
       setRead(null)
       throw failure
     })
     if (signal.aborted) return
-    const readAt = Date.now()
-    setRead({ alerts, readAt })
-    setNow(readAt)
+    setRead(alerts)
+    setNow(performance.now())
   }, [])
   const clear = useCallback(() => setRead(null), [])
   useRefreshLoop({ enabled: true, read: load, onUnavailable: clear, onFailure: clear })
-  useEffect(() => {
-    if (!read) return
-    const timer = window.setTimeout(() => setNow(Date.now()), maxAlertReadAge + 1)
-    return () => window.clearTimeout(timer)
-  }, [read])
-  return visibleAlerts(read, now)
+  const visible = visibleAlerts(read, now)
+  const nextDeadline = visible.reduce<number | null>(
+    (earliest, { deadline }) => deadline === null || (earliest !== null && earliest <= deadline) ? earliest : deadline, null)
+  const tick = useCallback(() => setNow(performance.now()), [])
+  useDeadline(nextDeadline, tick)
+  return visible
 }
 
 export function AlertBar({ profileAlert }: { profileAlert: ProfileAlert | null }) {

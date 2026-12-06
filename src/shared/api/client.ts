@@ -1,5 +1,5 @@
 import type {
-  Account, ChildLocationReport, ChildProfile, Geofence, GeofenceSnapshot, OpenAlert, Pairing, PushSubscriptionBody,
+  Account, ChildLocationReport, ChildProfile, Expiring, Geofence, GeofenceSnapshot, Pairing, PolledAlert, PushSubscriptionBody,
   SecondFactorProof, SecondFactorRequired, TwoStepSetup, TwoStepStatus,
 } from './types'
 
@@ -51,7 +51,11 @@ function sessionChanged() {
 }
 
 const childPath = (id: string) => `/children/${encodeURIComponent(id)}`
-const maxFreshGpsAge = 5000
+
+function expiring<T extends { freshForMs: number | null }>(sentAt: number, value: T): Expiring<T> {
+  const deadline = value.freshForMs === null ? null : sentAt + value.freshForMs
+  return { ...value, deadline: deadline !== null && deadline > performance.now() ? deadline : null }
+}
 
 async function requestResponse(
   path: string, method = 'GET', body?: unknown, signal?: AbortSignal, protectedRequest = true,
@@ -88,12 +92,15 @@ async function requestChild(id: string, method: 'GET' | 'PATCH', body?: { displa
   return profile
 }
 
-async function requestGeofence(id: string, path: string, method: 'GET' | 'PUT', body?: unknown, signal?: AbortSignal) {
+async function requestGeofence(
+  id: string, path: string, method: 'GET' | 'PUT', body?: unknown, signal?: AbortSignal,
+): Promise<Expiring<GeofenceSnapshot>> {
+  const sentAt = performance.now()
   const snapshot = await request<GeofenceSnapshot>(`${childPath(id)}/geofence${path}`, method, body, signal)
   if (snapshot.childId !== id || (snapshot.activeAlert && snapshot.activeAlert.childId !== id)) {
     throw new Error('Mismatched child response')
   }
-  return snapshot
+  return expiring(sentAt, snapshot)
 }
 
 export const api = {
@@ -145,21 +152,20 @@ export const api = {
   unpair: (id: string, deviceId: string, signal?: AbortSignal) =>
     request<void>(`${childPath(id)}/pairing`, 'DELETE', { deviceId }, signal),
   async location(id: string, signal?: AbortSignal) {
-    const response = await requestResponse(`${childPath(id)}/location`, 'GET', undefined, signal)
-    const report = await response.json() as ChildLocationReport
+    const sentAt = performance.now()
+    const report = await request<ChildLocationReport>(`${childPath(id)}/location`, 'GET', undefined, signal)
     if (report.childId !== id) throw new Error('Mismatched child response')
-    if (report.locationStatus !== 'FRESH') return { report, freshForMs: null }
-
-    const serverTime = Date.parse(response.headers.get('Date') ?? '')
-    const updatedAt = Date.parse(report.location.updatedAt)
-    const age = Number.isFinite(serverTime) ? Math.max(0, serverTime - updatedAt) : 0
-    return { report, freshForMs: Math.max(1, maxFreshGpsAge + 1 - age) }
+    return expiring(sentAt, report)
   },
   geofence: (id: string, signal?: AbortSignal) => requestGeofence(id, '', 'GET', undefined, signal),
   saveGeofence: (id: string, geofence: Geofence, signal?: AbortSignal) => requestGeofence(id, '', 'PUT', geofence, signal),
   setMonitoring: (id: string, enabled: boolean, signal?: AbortSignal) =>
     requestGeofence(id, '/monitoring', 'PUT', { enabled }, signal),
-  alerts: (signal?: AbortSignal) => request<OpenAlert[]>('/notifications/alerts', 'GET', undefined, signal),
+  async alerts(signal?: AbortSignal) {
+    const sentAt = performance.now()
+    const alerts = await request<PolledAlert[]>('/notifications/alerts', 'GET', undefined, signal)
+    return alerts.map((alert) => expiring(sentAt, alert))
+  },
   async pushKey(signal?: AbortSignal) {
     const { publicKey } = await request<{ publicKey: string | null }>('/notifications/push-key', 'GET', undefined, signal)
     return publicKey
