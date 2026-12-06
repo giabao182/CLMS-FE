@@ -3,7 +3,7 @@ import { createECDH, randomBytes, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { withDemoBrowser } from './demo-browser.mjs'
+import { cardGap, withDemoBrowser } from './demo-browser.mjs'
 
 const deviceId = randomUUID()
 const thingId = randomUUID()
@@ -82,6 +82,7 @@ await withDemoBrowser(async (browser) => {
   await signIn(emailA)
   await waitText('Browser notifications are not available right now. Alerts still show on this website.')
   assert.equal(await evaluate(`[...document.querySelectorAll('button')].some((node) => node.textContent.includes('Turn on notifications'))`), false)
+  assert.ok(await evaluate(cardGap()) >= 12, 'the overview separates the child profiles from the notifications card')
   console.log('PASS unavailable: without push keys the overview says notifications are unavailable and offers no control.')
 
   const profilePath = await evaluate('document.querySelector(\'a[href^="/dashboard/children/"]\').pathname')
