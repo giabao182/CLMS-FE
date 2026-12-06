@@ -38,6 +38,22 @@ function metersBetween(from, to) {
   return 2 * 6_371_008.8 * Math.asin(Math.min(1, Math.sqrt(haversine)))
 }
 
+export function cardGap(previousHeading) {
+  const previous = previousHeading
+    ? `headings.find((node) => node.textContent === ${JSON.stringify(previousHeading)})`
+    : `document.querySelector('section[aria-label="Your children"] h2')`
+  return `(() => {
+    const headings = [...document.querySelectorAll('h2')]
+    const notifications = headings.find((node) => node.textContent === 'Browser notifications')
+    const previous = ${previous}
+    let card = notifications
+    while (!card.parentElement.contains(previous)) card = card.parentElement
+    let before = previous
+    while (before.parentElement !== card.parentElement) before = before.parentElement
+    return card.getBoundingClientRect().top - before.getBoundingClientRect().bottom
+  })()`
+}
+
 export function gpsMovePacer() {
   let previous
   return async (lat, lon) => {

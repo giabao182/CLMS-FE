@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { ShieldCheck, ShieldOff } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { Checkbox } from '../../components/ui/Checkbox'
 import { Input } from '../../components/ui/Input'
 import { Notice } from '../../components/ui/Notice'
 import { api, ApiError, errorText } from '../../shared/api/client'
@@ -33,6 +34,7 @@ export function TwoStepCard() {
   const [notice, setNotice] = useState('')
   const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [useRecovery, setUseRecovery] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
 
@@ -49,6 +51,7 @@ export function TwoStepCard() {
     setView(next)
     setCode('')
     setPassword('')
+    setShowPassword(false)
     setUseRecovery(false)
     setError('')
     requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }))
@@ -144,8 +147,9 @@ export function TwoStepCard() {
       <p className={styles.muted}>Recovery codes left: {view.recoveryCodesLeft}</p>
       <form noValidate className={styles.form} onSubmit={(event) => void turnOff(event)} aria-busy={busy}>
         <h3>Turn off two-step verification</h3>
-        <Input label="Password" name="password" type="password" autoComplete="current-password" maxLength={128}
+        <Input label="Password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" maxLength={128}
           value={password} onChange={(event) => setPassword(event.target.value)} readOnly={busy} required />
+        <Checkbox label="Show password" checked={showPassword} onChange={(event) => setShowPassword(event.target.checked)} disabled={busy} />
         <ProofInput useRecovery={useRecovery} value={code} onChange={setCode} readOnly={busy} />
         <div className={styles.actions}>
           <Button type="submit" variant="secondary" disabled={busy}>{busy ? 'Turning off…' : 'Turn off'} <ShieldOff size={16} aria-hidden="true" /></Button>

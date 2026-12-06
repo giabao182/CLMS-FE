@@ -29,12 +29,14 @@ export function DashboardPage() {
           <Button variant="secondary" disabled={busy} onClick={() => void refresh()}>{busy ? 'Refreshing…' : 'Refresh profiles'}</Button>
         </div>} />
     {error && <Notice tone="danger" role="alert" className={styles.notice}>{error}</Notice>}
-    {session.children.length === 0 ? <Card className={styles.empty}><h2>No child profiles</h2><p>Your account has no child profiles yet.</p>
-        <ButtonLink to={addChildPath}>Add child</ButtonLink></Card>
-      : <section aria-label="Your children" className={styles.grid}>{session.children.map((child) => <Card key={child.id} className={styles.child}>
-        <h2 className={styles.profileName}>{child.displayName}</h2>
-        <ButtonLink to={childProfilePath(child.id)}>Open profile</ButtonLink>
-      </Card>)}</section>}
-    <BrowserNotificationsCard />
+    <div className={styles.stack}>
+      {session.children.length === 0 ? <Card className={styles.empty}><h2>No child profiles</h2><p>Your account has no child profiles yet.</p>
+          <ButtonLink to={addChildPath}>Add child</ButtonLink></Card>
+        : <section aria-label="Your children" className={styles.grid}>{session.children.map((child) => <Card key={child.id} className={styles.child}>
+          <h2 className={styles.profileName}>{child.displayName}</h2>
+          <ButtonLink to={childProfilePath(child.id)}>Open profile</ButtonLink>
+        </Card>)}</section>}
+      <BrowserNotificationsCard />
+    </div>
   </>
 }
