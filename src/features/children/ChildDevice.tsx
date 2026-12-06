@@ -30,11 +30,16 @@ export function ChildDevice({ profile, nameForm, onUnavailable, onAlertChange }:
   const [error, setError] = useState<PairingError | null>(null)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [unpairing, setUnpairing] = useState(false)
+  const [unpairConfirmed, setUnpairConfirmed] = useState(false)
+  const [unpairError, setUnpairError] = useState<PairingError | null>(null)
   const pending = useRef<AbortController | null>(null)
   const confirmError = error?.field === 'confirmation' ? error.message : undefined
 
   const acceptPairing = useCallback((saved: Pairing | null) => {
     setPairing(saved)
+    setUnpairing(false)
+    setUnpairConfirmed(false)
     if (!saved) return
     setCode('')
     setConfirmed(false)
@@ -118,6 +123,65 @@ export function ChildDevice({ profile, nameForm, onUnavailable, onAlertChange }:
     }
   }
 
+  const closeUnpairing = () => {
+    setUnpairing(false)
+    setUnpairConfirmed(false)
+    setUnpairError(null)
+  }
+
+  const unpair = async (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (pending.current || !pairing) return
+    if (!unpairConfirmed) {
+      setUnpairError({ field: 'confirmation', message: `Confirm that you want to unpair the device from ${displayName}.` })
+      return
+    }
+
+    const controller = new AbortController()
+    pending.current = controller
+    setBusy(true)
+    setUnpairError(null)
+    setNotice('')
+    try {
+      await api.unpair(id, pairing.deviceId, controller.signal)
+      if (controller.signal.aborted) return
+      acceptPairing(null)
+      setNotice('Device unpaired.')
+    } catch (failure) {
+      if (controller.signal.aborted) return
+      const status = failure instanceof ApiError ? failure.status : undefined
+      if (status === 404) onUnavailable()
+      else if (status === 401 || status === 403) setUnpairError({ message: errorText(failure) })
+      else await checkUnpairingAfterWrite(controller.signal, status === 409)
+    } finally {
+      if (!controller.signal.aborted) {
+        pending.current = null
+        setBusy(false)
+      }
+    }
+  }
+
+  const checkUnpairingAfterWrite = async (signal: AbortSignal, conflict: boolean) => {
+    try {
+      const saved = await api.pairing(id, signal)
+      if (signal.aborted) return
+      acceptPairing(saved)
+      if (!saved) setNotice('Device unpaired.')
+      else setUnpairError({ message: conflict
+        ? 'A different device is now paired. Check it before unpairing.'
+        : 'The device could not be unpaired. Try again.' })
+    } catch (failure) {
+      if (signal.aborted) return
+      if (failure instanceof ApiError && failure.status === 404) onUnavailable()
+      else {
+        setPairing(undefined)
+        setReadError('Pairing could not be confirmed. Check pairing status before trying again.')
+      }
+    }
+  }
+
+  const unpairConfirmError = unpairError?.field === 'confirmation' ? unpairError.message : undefined
+
   const pairingCard = <Card>
       <h3>Paired device</h3>
       {readError && <>
@@ -132,6 +196,30 @@ export function ChildDevice({ profile, nameForm, onUnavailable, onAlertChange }:
         <dt>Status</dt><dd>Paired</dd>
         <dt>Paired at</dt><dd><time dateTime={pairing.pairedAt}>{formatTimestamp(pairing.pairedAt)}</time></dd>
       </dl>}
+      {pairing && !unpairing && <Button variant="secondary" className={styles.alignStart} onClick={() => {
+        setNotice('')
+        setUnpairError(null)
+        setUnpairing(true)
+      }}>Unpair device</Button>}
+      {pairing && unpairing && <form className={styles.form} noValidate aria-busy={busy} aria-label="Unpair device"
+        onSubmit={(event) => void unpair(event)}>
+        <h4>Unpair device</h4>
+        <p>CLMS will stop using this device for {displayName}. The current location is cleared and any out-of-area alert closes.
+          While monitoring is on, the status shows Unknown until a newly paired device sends a location.
+          You will need a new pairing code to pair a device again.</p>
+        <Checkbox name="confirmUnpairing" checked={unpairConfirmed} disabled={busy} required error={unpairConfirmError}
+          label={`I confirm I want to unpair the device paired with ${displayName} on ${formatTimestamp(pairing.pairedAt)}.`}
+          onChange={(event) => {
+            setUnpairConfirmed(event.target.checked)
+            setUnpairError(null)
+          }} />
+        {unpairError && !unpairError.field && <Notice tone="danger" role="alert">{unpairError.message}</Notice>}
+        <div className={styles.actions}>
+          <Button type="submit" disabled={busy}>{busy ? 'Unpairing…' : 'Unpair'}</Button>
+          <Button variant="secondary" disabled={busy} onClick={closeUnpairing}>Cancel</Button>
+        </div>
+      </form>}
+      {pairing && !unpairing && unpairError && <Notice tone="danger" role="alert">{unpairError.message}</Notice>}
       {pairing === null && <>
         <p>No device paired. Enter the single-use pairing code for the phone your child carries.</p>
         <form className={styles.form} noValidate aria-busy={busy} onSubmit={(event) => void redeem(event)}>
@@ -153,6 +241,6 @@ export function ChildDevice({ profile, nameForm, onUnavailable, onAlertChange }:
       {notice && <Notice tone="success" role="status">{notice}</Notice>}
     </Card>
 
-  return <ChildMonitoring childId={id} childName={displayName} paired={Boolean(pairing)} onUnavailable={onUnavailable} onAlertChange={onAlertChange}
+  return <ChildMonitoring childId={id} childName={displayName} pairedAt={pairing?.pairedAt ?? null} onUnavailable={onUnavailable} onAlertChange={onAlertChange}
     setup={<>{pairingCard}{nameForm}</>} />
 }

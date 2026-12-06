@@ -13,6 +13,8 @@
 .location { display: grid; gap: var(--space-1); }
 .form { display: grid; gap: var(--space-4); max-width: var(--form-width); }
 .form > button { justify-self: start; }
+.alignStart { justify-self: start; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 
 .pairingDetails {
   display: grid;

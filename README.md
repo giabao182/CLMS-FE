@@ -17,7 +17,7 @@ npm run dev
 
 Open the printed Vite URL using `localhost`, normally `http://localhost:5173`. Vite forwards `/auth`, `/children`, and `/notifications` to the loopback backend. Set `CLMS_API_TARGET` if the backend uses a different port. Register a fictitious parent and add a child on the overview, or register two and follow the parent repository's Demo 1 parent API handoff to seed their child profiles. The cookie session is verified when opening the overview or a child profile.
 
-Follow the [Demo 1 parent API handoff](https://github.com/DuyTuong101/clms-child-location-monitoring-system/blob/main/docs/api/demo-1-parent-api.md#prepare-and-pair-the-phone) to prepare the device and issue its single-use pairing code. Open the intended child profile, confirm the physical device, and redeem the code. The map uses the latest accepted Cloud timestamp. It keeps the point and timestamp under **Last known location** when GPS expires. If a refresh stalls, the browser ages the point using the response's server time and elapsed browser time.
+Follow the [Demo 1 parent API handoff](https://github.com/DuyTuong101/clms-child-location-monitoring-system/blob/main/docs/api/demo-1-parent-api.md#prepare-and-pair-the-phone) to prepare the device and issue its single-use pairing code. Open the intended child profile, confirm the physical device, and redeem the code. To replace a lost or broken phone, choose **Unpair device** on the same card and confirm. The location is cleared, any out-of-area alert closes, and monitoring stays on as **Unknown** until a newly paired device sends a location. Then redeem a code issued for the new phone. See the parent repository's [SCRUM-34 spec](https://github.com/DuyTuong101/clms-child-location-monitoring-system/blob/main/docs/specs/scrum-34-unpair-or-replace-device.md). The map uses the latest accepted Cloud timestamp. It keeps the point and timestamp under **Last known location** when GPS expires. If a refresh stalls, the browser ages the point using the response's server time and elapsed browser time.
 
 The street map uses Leaflet with standard OpenStreetMap tiles and follows the [OSMF tile usage policy](https://operations.osmfoundation.org/policies/tiles/). It frames the position and saved geofence once, then moves only when the parent pans, zooms, or uses **Center on latest location**. Set `VITE_CLMS_TILE_URL` at build time to load tiles from another provider. Tile requests reveal the viewed area to the tile server, so a production deployment needs a contracted or self-hosted tile provider.
 
@@ -46,6 +46,7 @@ node tests/smoke-scrum-21.mjs
 node tests/smoke-scrum-22.mjs
 node tests/smoke-scrum-23.mjs
 node tests/smoke-scrum-32.mjs
+node tests/smoke-scrum-34.mjs
 ```
 
 `build` typechecks the app and writes `dist/`. The browser smoke tests require a compiled backend and Chrome. Set `CLMS_TEST_CHROME` if Chrome is installed elsewhere. Each suite starts isolated loopback processes and uses a temporary SQLite database. The SCRUM-14 to SCRUM-18 suites send controlled reports through the existing Arduino webhook. The SCRUM-23 suite also starts the compiled watchdog. Headless Chrome serves a blank tile for every OpenStreetMap request, so the suites never contact the tile servers. A deployed build needs same-origin API forwarding and an SPA fallback for UI routes.

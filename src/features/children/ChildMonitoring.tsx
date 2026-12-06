@@ -36,10 +36,10 @@ function MonitoringWarningNotice({ warning, childName }: { warning: MonitoringWa
   </Notice>
 }
 
-export function ChildMonitoring({ childId, childName, paired, setup, onUnavailable, onAlertChange }: {
+export function ChildMonitoring({ childId, childName, pairedAt, setup, onUnavailable, onAlertChange }: {
   childId: string
   childName: string
-  paired: boolean
+  pairedAt: string | null
   setup: ReactNode
   onUnavailable: () => void
   onAlertChange: (alert: ActiveAlert | null) => void
@@ -47,8 +47,9 @@ export function ChildMonitoring({ childId, childName, paired, setup, onUnavailab
   const statusHeading = useId()
   const mapHeading = useId()
   const setupHeading = useId()
-  const locationFeed = useLocationFeed({ childId, enabled: paired, onUnavailable })
-  const geofenceFeed = useGeofenceFeed({ childId, onUnavailable })
+  const paired = pairedAt !== null
+  const locationFeed = useLocationFeed({ childId, pairedAt, onUnavailable })
+  const geofenceFeed = useGeofenceFeed({ childId, pairedAt, onUnavailable })
   const { snapshot } = geofenceFeed
   const saved = snapshot?.geofence ?? null
 
