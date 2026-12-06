@@ -143,8 +143,9 @@ try {
     assert.equal(mail.received.length, 1)
     assert.deepEqual(mail.received[0].to, [emailA])
     assert.match(mail.received[0].data, /Subject: CLMS: Demo Child A is outside the allowed area/)
-    assert.doesNotMatch(mail.received[0].data, /10\.78|106\.66/)
-    console.log('PASS sent: the alert status updates once the fallback email is sent, and the email has no coordinates.')
+    const text = mail.received[0].data.replaceAll('=\r\n', '').replaceAll('=3D', '=')
+    assert.ok(text.includes('Location when the alert started: 10.78, 106.66\r\nMap: https://www.openstreetmap.org/?mlat=10.78&mlon=106.66#map=17/10.78/106.66\r\n'))
+    console.log('PASS sent: the alert status updates once the fallback email is sent, and the email gives the position and a map link.')
 
     await go(profilePath)
     await onPage(profilePath)
