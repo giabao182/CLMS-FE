@@ -42,10 +42,18 @@ export type Geofence =
   | { type: 'CIRCLE'; center: Coordinates; radiusMeters: number }
   | { type: 'POLYGON'; points: [Coordinates, Coordinates, Coordinates, Coordinates] }
 
+export type DeliveryProgress = 'WAITING' | 'SENT' | 'FAILED'
+
+export interface DeliveryStatus {
+  push: DeliveryProgress
+  email: DeliveryProgress | null
+}
+
 export interface ActiveAlert {
   id: string
   childId: string
   location: GpsPosition
+  delivery: DeliveryStatus
 }
 
 export interface OpenAlert extends ActiveAlert {
@@ -62,6 +70,7 @@ export interface MonitoringWarning {
   id: string
   startedAt: string
   lastUpdatedAt: string | null
+  delivery: DeliveryStatus
 }
 
 export interface GeofenceSnapshot {

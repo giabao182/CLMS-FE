@@ -4,6 +4,7 @@ import { Notice } from '../../components/ui/Notice'
 import { api, ApiError } from '../../shared/api/client'
 import type { ActiveAlert, Coordinates, Geofence, GeofenceSnapshot, MonitoringWarning } from '../../shared/api/types'
 import { geofenceBoundary } from '../../shared/geofenceGeometry'
+import { DeliveryStatusLine } from '../alerts/DeliveryStatusLine'
 import { GeofenceEditor } from '../geofences/GeofenceEditor'
 import { draftFromGeofence, draftOverlay, dragCircleCenter, dragCircleEdge, parseDraft, pickDraftPoint, type GeofenceDraft } from '../geofences/geofenceDraft'
 import { monitoringFailureText, saveFailureText } from '../geofences/geofenceMessages'
@@ -33,6 +34,7 @@ function MonitoringWarningNotice({ warning, childName }: { warning: MonitoringWa
         : 'No location has been received.'} CLMS cannot tell where {childName} is now.
     </p>
     <p className="muted">Warning started <time dateTime={warning.startedAt}>{formatTimestamp(warning.startedAt)}</time></p>
+    <DeliveryStatusLine delivery={warning.delivery} />
   </Notice>
 }
 

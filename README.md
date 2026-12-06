@@ -29,6 +29,8 @@ The **Browser notifications** card on the children overview turns on notificatio
 
 When the backend's watchdog finds that a monitored child's location updates have stopped, the child profile shows a **Location updates stopped** warning with the last update and start times, apart from the alert bar. It clears when a fresh location arrives or monitoring is turned off. See the parent repository's [SCRUM-23 spec](https://github.com/DuyTuong101/clms-child-location-monitoring-system/blob/main/docs/specs/scrum-23-gps-loss-warnings.md).
 
+Each out-of-area alert and **Location updates stopped** warning shows its delivery status, such as `Browser notification: failed · Email sent`. When no browser notification is sent within a minute, or none can be, the backend emails the parent's account address once. See the parent repository's [SCRUM-35 spec](https://github.com/DuyTuong101/clms-child-location-monitoring-system/blob/main/docs/specs/scrum-35-fallback-email.md).
+
 ```powershell
 npm run lint
 npm run build
@@ -47,9 +49,10 @@ node tests/smoke-scrum-22.mjs
 node tests/smoke-scrum-23.mjs
 node tests/smoke-scrum-32.mjs
 node tests/smoke-scrum-34.mjs
+node tests/smoke-scrum-35.mjs
 ```
 
-`build` typechecks the app and writes `dist/`. The browser smoke tests require a compiled backend and Chrome. Set `CLMS_TEST_CHROME` if Chrome is installed elsewhere. Each suite starts isolated loopback processes and uses a temporary SQLite database. The SCRUM-14 to SCRUM-18 suites send controlled reports through the existing Arduino webhook. The SCRUM-23 suite also starts the compiled watchdog. Headless Chrome serves a blank tile for every OpenStreetMap request, so the suites never contact the tile servers. A deployed build needs same-origin API forwarding and an SPA fallback for UI routes.
+`build` typechecks the app and writes `dist/`. The browser smoke tests require a compiled backend and Chrome. Set `CLMS_TEST_CHROME` if Chrome is installed elsewhere. Each suite starts isolated loopback processes and uses a temporary SQLite database. The SCRUM-14 to SCRUM-18 suites send controlled reports through the existing Arduino webhook. The SCRUM-23 and SCRUM-35 suites also start the compiled watchdog, and the SCRUM-35 suite runs a local mail server that accepts or refuses email on demand. Headless Chrome serves a blank tile for every OpenStreetMap request, so the suites never contact the tile servers. A deployed build needs same-origin API forwarding and an SPA fallback for UI routes.
 
 ## Demo 1 routes
 
