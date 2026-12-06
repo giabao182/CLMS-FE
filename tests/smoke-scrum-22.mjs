@@ -234,7 +234,7 @@ await withDemoBrowser(async (browser) => {
   await send('Target.detachFromTarget', { sessionId })
   assert.deepEqual(shown, {
     title: 'Demo Child A is outside the allowed area',
-    body: 'Location when the alert started: 10.8, 106.7\nReported 1 Jan 2026, 10:04:05 (GMT+7)',
+    body: 'Location when the alert started: 10.8, 106.7\nReported 01 Jan 2026, 10:04:05',
     tag: alert.alertId,
     requireInteraction: true,
     data: { url: '/dashboard/children/child%2Fa%3F' },

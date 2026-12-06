@@ -11,7 +11,7 @@ import { monitoringFailureText, saveFailureText } from '../geofences/geofenceMes
 import { MonitoringControl } from '../geofences/MonitoringControl'
 import { monitoringView } from '../geofences/monitoringView'
 import { useGeofenceFeed } from '../geofences/useGeofenceFeed'
-import { formatTimestamp } from './formatTimestamp'
+import { formatTimestamp } from '../../shared/formatTimestamp'
 import { StreetMap } from './StreetMap'
 import styles from './ChildProfilePage.module.css'
 import { useLocationFeed } from './useLocationFeed'

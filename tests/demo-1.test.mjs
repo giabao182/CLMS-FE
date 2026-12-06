@@ -17,6 +17,7 @@ import { visibleAlerts } from '../src/features/alerts/openAlerts.ts'
 import { mergeAlerts } from '../src/features/alerts/profileAlert.ts'
 import { deliveryStatusText } from '../src/features/alerts/deliveryStatus.ts'
 import { monitoringView } from '../src/features/geofences/monitoringView.ts'
+import { formatTimestamp } from '../src/shared/formatTimestamp.ts'
 
 const childA = { id: 'a', displayName: 'Demo Child A' }
 const childB = { id: 'b', displayName: 'Demo Child B' }
@@ -416,6 +417,26 @@ test('centering returns to the latest position at street zoom and labels the mar
   assert.deepEqual(centerTarget(position, 18), { center: position, zoom: 18 })
   assert.equal(markerLabel(true), 'Current location')
   assert.equal(markerLabel(false), 'Last known location')
+})
+
+test('times read as a two-digit day, a short English month, and a 24-hour clock in Vietnam time', () => {
+  assert.equal(formatTimestamp('2026-01-01T00:00:01.000Z'), '01 Jan 2026, 07:00:01')
+  assert.equal(formatTimestamp('2026-09-30T16:59:59.000Z'), '30 Sep 2026, 23:59:59')
+  assert.equal(formatTimestamp('2026-12-31T17:00:00.000Z'), '01 Jan 2027, 00:00:00')
+  assert.equal(formatTimestamp('not a time'), 'Unavailable timestamp')
+})
+
+test('only the shared formatter turns a time into text', async () => {
+  const root = join(import.meta.dirname, '..')
+  const entries = await readdir(join(root, 'src'), { recursive: true, withFileTypes: true })
+  const files = [...entries.filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name))
+    .map((entry) => relative(root, join(entry.parentPath, entry.name)).split(sep).join('/')), 'public/sw.js']
+  const findings = []
+  for (const file of files.filter((name) => name !== 'src/shared/formatTimestamp.ts')) {
+    const text = await readFile(join(root, file), 'utf8').catch(() => '')
+    if (/DateTimeFormat|toLocale(Date|Time)?String|toUTCString|dateStyle|timeStyle/.test(text)) findings.push(file)
+  }
+  assert.deepEqual(findings, [])
 })
 
 test('a circle draft needs a center in range and a positive radius in meters', () => {
