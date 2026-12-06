@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { withDemoBrowser } from './demo-browser.mjs'
+import { gpsMovePacer, withDemoBrowser } from './demo-browser.mjs'
 
 const deviceId = randomUUID()
 const thingId = randomUUID()
@@ -59,7 +59,9 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   }).then(response => response.status)`)
 
   const fixture = JSON.parse(await readFile(join(backend, 'test/fixtures/arduino-gps-webhook.json'), 'utf8'))
+  const paceGpsMove = gpsMovePacer()
   const reportGps = async (lat, lon) => {
+    await paceGpsMove(lat, lon)
     await pause(20)
     const updatedAt = new Date(Date.now() - 20).toISOString()
     const payload = { ...fixture, event_id: randomUUID(), device_id: deviceId, thing_id: thingId,
@@ -184,11 +186,11 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   await waitBanner()
   assert.equal((await currentAlert(10.84, 106.74)).id, secondAlert.id)
 
-  await fill('centerLat', '10.85')
-  await fill('centerLon', '106.75')
+  await fill('centerLat', '10.8403')
+  await fill('centerLon', '106.7403')
   await fill('radiusMeters', '500')
   await stubGeofenceReads('new Promise((_, reject) => stalled.push(reject))')
-  await reportGps(10.85, 106.75)
+  await reportGps(10.8403, 106.7403)
   await click('Save allowed area')
   await waitText('Allowed area saved.')
   await statusWithoutBanner('Monitoring on Inside allowed area')
@@ -197,11 +199,11 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   await fill('centerLat', '10.77')
   await fill('centerLon', '106.66')
   await fill('radiusMeters', '100')
-  await reportGps(10.85, 106.75)
+  await reportGps(10.8403, 106.7403)
   await click('Save allowed area')
   await waitStatus('Monitoring on Outside allowed area')
   await waitBanner()
-  const thirdAlert = await currentAlert(10.85, 106.75)
+  const thirdAlert = await currentAlert(10.8403, 106.7403)
   assert(![firstAlert.id, secondAlert.id].includes(thirdAlert.id), 'A save that puts the child outside opens a new alert')
   const thirdBanner = await bannerView()
   assert.equal(thirdBanner.time, thirdAlert.location.updatedAt)
@@ -209,11 +211,11 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   await waitStatus('Monitoring off')
   await waitNoBanner()
   assert.equal((await readSnapshot()).activeAlert, null)
-  await reportGps(10.85, 106.75)
+  await reportGps(10.8403, 106.7403)
   await click('Turn monitoring on')
   await waitStatus('Monitoring on Outside allowed area')
   await waitBanner()
-  const fourthAlert = await currentAlert(10.85, 106.75)
+  const fourthAlert = await currentAlert(10.8403, 106.7403)
   assert.notEqual(fourthAlert.id, thirdAlert.id)
   const fourthBanner = await bannerView()
   assert.equal(fourthBanner.time, fourthAlert.location.updatedAt)
@@ -223,12 +225,12 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   if (!reached('access')) return
 
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false })
-  await reportGps(10.85, 106.75)
+  await reportGps(10.8403, 106.7403)
   await send('Page.reload')
   await onPage(profilePath)
   await watchFrames()
   await waitBanner()
-  assert.equal((await currentAlert(10.85, 106.75)).id, fourthAlert.id)
+  assert.equal((await currentAlert(10.8403, 106.7403)).id, fourthAlert.id)
   assert.deepEqual(await evaluate(`(() => {
     const node = document.querySelector(${banner})
     const rect = node.getBoundingClientRect()
@@ -244,7 +246,7 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   await click('Sign out')
   await signIn(emailB)
   await waitText('Demo Child B')
-  await reportGps(10.85, 106.75)
+  await reportGps(10.8403, 106.7403)
   await go(profilePath)
   await waitText('This child profile is unavailable for your account.')
   assert.equal(await bannerCount(), 0)

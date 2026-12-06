@@ -27,6 +27,29 @@ function blankTile() {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', header),
     chunk('IDAT', deflateSync(Buffer.concat(Array.from({ length: 256 }, () => row)))), chunk('IEND', Buffer.alloc(0))])
 }
+const maxGpsSpeedMetersPerSecond = 50
+const gpsFreshnessMs = 5_000
+
+function metersBetween(from, to) {
+  const radians = (degrees) => degrees * Math.PI / 180
+  const haversine = Math.sin(radians(to.lat - from.lat) / 2) ** 2
+    + Math.cos(radians(from.lat)) * Math.cos(radians(to.lat)) * Math.sin(radians(to.lon - from.lon) / 2) ** 2
+  return 2 * 6_371_008.8 * Math.asin(Math.min(1, Math.sqrt(haversine)))
+}
+
+export function gpsMovePacer() {
+  let previous
+  return async (lat, lon) => {
+    if (previous) {
+      const elapsed = Date.now() - previous.at
+      if (metersBetween(previous, { lat, lon }) > maxGpsSpeedMetersPerSecond * Math.max(elapsed, 1_000) / 1_000) {
+        await new Promise((done) => setTimeout(done, Math.max(0, gpsFreshnessMs + 250 - elapsed)))
+      }
+    }
+    previous = { lat, lon, at: Date.now() }
+  }
+}
+
 export async function withDemoBrowser(run, backendEnv = {}, { watchdog = false } = {}) {
   const backend = process.env.CLMS_TEST_BACKEND_DIR && resolve(process.env.CLMS_TEST_BACKEND_DIR)
   const chrome = process.env.CLMS_TEST_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
