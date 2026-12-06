@@ -104,6 +104,14 @@ await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wai
   await wait(`!${hasAlert} && ${hasText("Pair a device to see your child's location.")} && !${hasText('10.8, 106.7')}`
     + ` && ${hasText('Unknown')} && ${hasText('Monitoring on')}`, 'reset map, status, and alert')
   assert(Date.now() - unpairedAt < 1500, 'The map, status, and alert reset without waiting for the next refresh')
+  const rereadDelay = await evaluate(`(() => {
+    const entries = performance.getEntriesByType('resource')
+    const path = (entry) => new URL(entry.name).pathname
+    const unpairing = entries.filter((entry) => path(entry).endsWith('/pairing')).at(-1)
+    const reread = entries.find((entry) => path(entry).endsWith('/geofence') && entry.startTime >= unpairing.responseEnd)
+    return reread ? reread.startTime - unpairing.responseEnd : null
+  })()`)
+  assert(rereadDelay !== null && rereadDelay < 500, 'The monitoring status is read again as soon as the device is unpaired')
   await parentFacing('Unpaired profile')
   assert.equal(await report(secondPhone, { lat: 10.8, lon: 106.7 }), 403, 'The unpaired device is rejected')
   console.log('PASS unpairing: the pairing form returns, the alert closes, the map is cleared, and monitoring stays on as Unknown.')

@@ -69,7 +69,7 @@ export function ChildMonitoring({ childId, childName, pairedAt, setup, onUnavail
   }, [])
 
   const { location, fresh } = locationFeed
-  const { result: displayedResult, alert, warning } = monitoringView({ snapshot, refreshFailed: geofenceFeed.failed, fresh })
+  const { result: displayedResult, alert, warning } = monitoringView({ snapshot, refreshFailed: geofenceFeed.failed || !geofenceFeed.current, fresh })
   useLayoutEffect(() => onAlertChange(alert), [alert, onAlertChange])
   useLayoutEffect(() => () => onAlertChange(null), [onAlertChange])
 

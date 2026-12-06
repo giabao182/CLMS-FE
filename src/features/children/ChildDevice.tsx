@@ -62,25 +62,42 @@ export function ChildDevice({ profile, nameForm, onUnavailable, onAlertChange }:
     }
   }, [acceptPairing, attempt, id, onUnavailable])
 
-  const checkPairingAfterWrite = async (signal: AbortSignal, conflict: boolean) => {
-    const conflictMessage = 'This child or device is already paired.'
-    const retryMessage = conflict ? conflictMessage : 'No pairing was found. You can try the code again.'
+  const runWrite = async (
+    write: (signal: AbortSignal) => Promise<void>,
+    onFailure: (signal: AbortSignal, status: number | undefined, failure: unknown) => Promise<void> | void,
+  ) => {
+    const controller = new AbortController()
+    pending.current = controller
+    setBusy(true)
+    try {
+      await write(controller.signal)
+    } catch (failure) {
+      if (controller.signal.aborted) return
+      const status = failure instanceof ApiError ? failure.status : undefined
+      if (status === 404) onUnavailable()
+      else await onFailure(controller.signal, status, failure)
+    } finally {
+      if (!controller.signal.aborted) {
+        pending.current = null
+        setBusy(false)
+      }
+    }
+  }
+
+  const rereadPairing = async (signal: AbortSignal, settle: (saved: Pairing | null) => void, unconfirmed: string,
+    onUnconfirmed?: () => void) => {
     try {
       const saved = await api.pairing(id, signal)
       if (signal.aborted) return
       acceptPairing(saved)
-      if (saved) {
-        setNotice(conflict ? conflictMessage : 'Device paired.')
-      } else {
-        setError({ message: retryMessage })
-      }
+      settle(saved)
     } catch (failure) {
       if (signal.aborted) return
       if (failure instanceof ApiError && failure.status === 404) onUnavailable()
       else {
         setPairing(undefined)
-        setReadError('Pairing could not be confirmed. Check pairing status before trying the code again.')
-        setError({ message: retryMessage })
+        setReadError(unconfirmed)
+        onUnconfirmed?.()
       }
     }
   }
@@ -98,29 +115,29 @@ export function ChildDevice({ profile, nameForm, onUnavailable, onAlertChange }:
       return
     }
 
-    const controller = new AbortController()
-    pending.current = controller
-    setBusy(true)
     setError(null)
-    try {
-      const saved = await api.pair(id, normalized, controller.signal)
-      if (controller.signal.aborted) return
+    await runWrite(async (signal) => {
+      const saved = await api.pair(id, normalized, signal)
+      if (signal.aborted) return
       acceptPairing(saved)
       setNotice('Device paired.')
-    } catch (failure) {
-      if (controller.signal.aborted) return
-      const status = failure instanceof ApiError ? failure.status : undefined
-      if (status === 404) onUnavailable()
-      else if (status === 400) {
+    }, async (signal, status, failure) => {
+      if (status === 400) {
         setError({ field: 'code', message: 'This pairing code is invalid, expired, already used, or unavailable for this child.' })
-      } else if (status === 401 || status === 403) setError({ message: errorText(failure) })
-      else await checkPairingAfterWrite(controller.signal, status === 409)
-    } finally {
-      if (!controller.signal.aborted) {
-        pending.current = null
-        setBusy(false)
+        return
       }
-    }
+      if (status === 401 || status === 403) {
+        setError({ message: errorText(failure) })
+        return
+      }
+      const conflictMessage = 'This child or device is already paired.'
+      const retryMessage = status === 409 ? conflictMessage : 'No pairing was found. You can try the code again.'
+      await rereadPairing(signal, (saved) => {
+        if (saved) setNotice(status === 409 ? conflictMessage : 'Device paired.')
+        else setError({ message: retryMessage })
+      }, 'Pairing could not be confirmed. Check pairing status before trying the code again.',
+      () => setError({ message: retryMessage }))
+    })
   }
 
   const closeUnpairing = () => {
@@ -137,47 +154,26 @@ export function ChildDevice({ profile, nameForm, onUnavailable, onAlertChange }:
       return
     }
 
-    const controller = new AbortController()
-    pending.current = controller
-    setBusy(true)
     setUnpairError(null)
     setNotice('')
-    try {
-      await api.unpair(id, pairing.deviceId, controller.signal)
-      if (controller.signal.aborted) return
+    const { deviceId } = pairing
+    await runWrite(async (signal) => {
+      await api.unpair(id, deviceId, signal)
+      if (signal.aborted) return
       acceptPairing(null)
       setNotice('Device unpaired.')
-    } catch (failure) {
-      if (controller.signal.aborted) return
-      const status = failure instanceof ApiError ? failure.status : undefined
-      if (status === 404) onUnavailable()
-      else if (status === 401 || status === 403) setUnpairError({ message: errorText(failure) })
-      else await checkUnpairingAfterWrite(controller.signal, status === 409)
-    } finally {
-      if (!controller.signal.aborted) {
-        pending.current = null
-        setBusy(false)
+    }, async (signal, status, failure) => {
+      if (status === 401 || status === 403) {
+        setUnpairError({ message: errorText(failure) })
+        return
       }
-    }
-  }
-
-  const checkUnpairingAfterWrite = async (signal: AbortSignal, conflict: boolean) => {
-    try {
-      const saved = await api.pairing(id, signal)
-      if (signal.aborted) return
-      acceptPairing(saved)
-      if (!saved) setNotice('Device unpaired.')
-      else setUnpairError({ message: conflict
-        ? 'A different device is now paired. Check it before unpairing.'
-        : 'The device could not be unpaired. Try again.' })
-    } catch (failure) {
-      if (signal.aborted) return
-      if (failure instanceof ApiError && failure.status === 404) onUnavailable()
-      else {
-        setPairing(undefined)
-        setReadError('Pairing could not be confirmed. Check pairing status before trying again.')
-      }
-    }
+      await rereadPairing(signal, (saved) => {
+        if (!saved) setNotice('Device unpaired.')
+        else setUnpairError({ message: status === 409
+          ? 'A different device is now paired. Check it before unpairing.'
+          : 'The device could not be unpaired. Try again.' })
+      }, 'Pairing could not be confirmed. Check pairing status before trying again.')
+    })
   }
 
   const unpairConfirmError = unpairError?.field === 'confirmation' ? unpairError.message : undefined

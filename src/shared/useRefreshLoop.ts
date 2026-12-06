@@ -3,9 +3,8 @@ import { ApiError } from './api/client'
 
 export const refreshInterval = 2000
 
-export function useRefreshLoop({ enabled, read, onUnavailable, onFailure, restartKey }: {
+export function useRefreshLoop({ enabled, read, onUnavailable, onFailure }: {
   enabled: boolean
-  restartKey?: unknown
   read: (signal: AbortSignal) => Promise<void>
   onUnavailable: () => void
   onFailure: () => void
@@ -39,5 +38,5 @@ export function useRefreshLoop({ enabled, read, onUnavailable, onFailure, restar
       window.clearInterval(timer)
       controller.abort()
     }
-  }, [enabled, onFailure, onUnavailable, read, restartKey])
+  }, [enabled, onFailure, onUnavailable, read])
 }
