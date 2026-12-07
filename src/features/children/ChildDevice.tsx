@@ -7,7 +7,7 @@ import { Notice } from '../../components/ui/Notice'
 import { api, ApiError, errorText } from '../../shared/api/client'
 import type { ActiveAlert, ChildProfile, Pairing } from '../../shared/api/types'
 import { ChildMonitoring } from './ChildMonitoring'
-import { formatTimestamp } from './formatTimestamp'
+import { formatTimestamp } from '../../shared/formatTimestamp'
 import styles from './ChildProfilePage.module.css'
 
 interface PairingError {

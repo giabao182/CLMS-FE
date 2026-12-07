@@ -1,13 +1,30 @@
-const timestampFormat = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'medium', timeStyle: 'medium',
-})
+import { formatTimestamp } from '../shared/formatTimestamp'
 
-function formatTimestamp(value) {
-  const date = new Date(value)
-  return Number.isFinite(date.getTime()) ? `${timestampFormat.format(date)} (GMT+7)` : 'Unavailable timestamp'
+declare const self: ServiceWorkerGlobalScope
+
+type OutOfAreaMessage = {
+  kind?: 'OUT_OF_AREA'
+  alertId: string
+  childId: string
+  childName: string
+  lat: number
+  lon: number
+  updatedAt: string
 }
 
-function readMessage(event) {
+type InterruptionMessage = {
+  kind: 'GPS_LOSS'
+  warningId: string
+  childId: string
+  childName: string
+  lastUpdatedAt: string | null
+  lat?: number | null
+  lon?: number | null
+}
+
+type PushPayload = OutOfAreaMessage | InterruptionMessage
+
+function readMessage(event: PushEvent): PushPayload | null {
   try {
     const message = event.data?.json()
     return message && typeof message.childId === 'string' && typeof message.childName === 'string' ? message : null
@@ -19,7 +36,7 @@ function readMessage(event) {
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
 
-function outOfAreaNotification(alert) {
+function outOfAreaNotification(alert: OutOfAreaMessage | null) {
   return {
     title: alert ? `${alert.childName} is outside the allowed area` : 'A child is outside the allowed area',
     body: alert
@@ -29,11 +46,12 @@ function outOfAreaNotification(alert) {
   }
 }
 
-function interruptionNotification(warning) {
+function interruptionNotification(warning: InterruptionMessage) {
   const lastUpdate = warning.lastUpdatedAt ? `Last update ${formatTimestamp(warning.lastUpdatedAt)}.` : 'No location has been received.'
+  const position = typeof warning.lat !== 'number' || typeof warning.lon !== 'number' ? [] : [`Last known location: ${warning.lat}, ${warning.lon}`]
   return {
     title: `Location updates stopped for ${warning.childName}`,
-    body: `${lastUpdate} CLMS cannot tell where ${warning.childName} is now.`,
+    body: [lastUpdate, ...position, `CLMS cannot tell where ${warning.childName} is now.`].join('\n'),
     tag: warning.warningId,
   }
 }

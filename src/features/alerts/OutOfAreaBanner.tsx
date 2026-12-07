@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Notice } from '../../components/ui/Notice'
 import type { OpenAlert } from '../../shared/api/types'
-import { formatTimestamp } from '../children/formatTimestamp'
+import { formatTimestamp } from '../../shared/formatTimestamp'
 import { DeliveryStatusLine } from './DeliveryStatusLine'
 import styles from './OutOfAreaBanner.module.css'
 
