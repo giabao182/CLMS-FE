@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { withDemoBrowser } from './demo-browser.mjs'
+import { withBrowser } from './browser-harness.mjs'
 import { excludedIn } from './parent-facing.mjs'
 
 const firstPhone = { deviceId: randomUUID(), thingId: randomUUID() }
@@ -11,7 +11,7 @@ const token = randomBytes(32).toString('base64url')
 const password = 'Fictitious-parent-password-123'
 const center = { lat: 10.77, lon: 106.66 }
 
-await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wait, hasText, waitText, go, onPage, fill, click }) => {
+await withBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wait, hasText, waitText, go, onPage, fill, click }) => {
   const fixture = JSON.parse(await readFile(join(backend, 'test/fixtures/arduino-gps-webhook.json'), 'utf8'))
   const report = async (phone, point) => {
     const payload = { ...fixture, event_id: randomUUID(), device_id: phone.deviceId, thing_id: phone.thingId,

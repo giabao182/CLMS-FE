@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { withDemoBrowser } from './demo-browser.mjs'
+import { withBrowser } from './browser-harness.mjs'
 
 const deviceId = randomUUID()
 const thingId = randomUUID()
@@ -15,7 +15,7 @@ assert(stages.includes(through))
 const reached = (stage) => stages.indexOf(through) >= stages.indexOf(stage)
 const pause = (ms) => new Promise((done) => setTimeout(done, ms))
 
-await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wait, go, onPage, fill, click, waitText, send, tiles }) => {
+await withBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wait, go, onPage, fill, click, waitText, send, tiles }) => {
   const emailA = `parent-a-${randomUUID()}@example.test`
   const emailB = `parent-b-${randomUUID()}@example.test`
   const password = 'Fictitious-demo-password-123'

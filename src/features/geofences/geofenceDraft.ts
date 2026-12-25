@@ -22,8 +22,8 @@ export interface GeofenceDraft {
   vertex: number
 }
 
-export const circleError = 'Enter a center latitude from -90 to 90, a longitude from -180 to 180, and a radius greater than 0 meters.'
-export const polygonError = 'Enter a latitude from -90 to 90 and a longitude from -180 to 180 for all four points.'
+const circleError = 'Enter a center latitude from -90 to 90, a longitude from -180 to 180, and a radius greater than 0 meters.'
+const polygonError = 'Enter a latitude from -90 to 90 and a longitude from -180 to 180 for all four points.'
 
 const defaultRadius = '100'
 

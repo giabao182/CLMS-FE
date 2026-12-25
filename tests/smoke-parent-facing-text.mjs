@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { withDemoBrowser } from './demo-browser.mjs'
+import { withBrowser } from './browser-harness.mjs'
 import { excludedIn } from './parent-facing.mjs'
 
 const deviceId = randomUUID()
@@ -10,7 +10,7 @@ const thingId = randomUUID()
 const token = randomBytes(32).toString('base64url')
 const password = 'Fictitious-parent-password-123'
 
-await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wait, waitText, go, onPage, fill, click }) => {
+await withBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wait, waitText, go, onPage, fill, click }) => {
   const parentFacing = async (page) => {
     const shown = await evaluate(`(() => {
       const attributes = ['aria-label', 'title', 'alt', 'placeholder']

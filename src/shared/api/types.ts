@@ -34,7 +34,7 @@ export interface Coordinates {
   lon: number
 }
 
-export interface GpsPosition extends Coordinates {
+interface GpsPosition extends Coordinates {
   updatedAt: string
 }
 
@@ -42,7 +42,7 @@ export type Geofence =
   | { type: 'CIRCLE'; center: Coordinates; radiusMeters: number }
   | { type: 'POLYGON'; points: [Coordinates, Coordinates, Coordinates, Coordinates] }
 
-export type DeliveryProgress = 'WAITING' | 'SENT' | 'FAILED'
+type DeliveryProgress = 'WAITING' | 'SENT' | 'FAILED'
 
 export interface DeliveryStatus {
   push: DeliveryProgress

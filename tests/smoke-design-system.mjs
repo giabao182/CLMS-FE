@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { withDemoBrowser } from './demo-browser.mjs'
+import { withBrowser } from './browser-harness.mjs'
 
 const deviceId = randomUUID()
 const thingId = randomUUID()
@@ -10,7 +10,7 @@ const token = randomBytes(32).toString('base64url')
 const password = 'Fictitious-parent-password-123'
 const viewports = [{ width: 390, height: 844 }, { width: 1280, height: 800 }]
 
-await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, send, evaluate, wait, waitText, go, onPage, fill, click }) => {
+await withBrowser(async ({ apiOrigin, backend, origin, runCli, send, evaluate, wait, waitText, go, onPage, fill, click }) => {
   const signatures = { button: null, card: null }
   const resize = ({ width, height }) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
   const pressTab = async () => {

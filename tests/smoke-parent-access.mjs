@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { withDemoBrowser } from './demo-browser.mjs'
+import { withBrowser } from './browser-harness.mjs'
 
 const through = process.argv[2] ?? 'session'
 assert(['account', 'profile', 'session'].includes(through))
 
-await withDemoBrowser(async ({ back, click, evaluate, expireSessions, fill, go, hasText, onPage, runCli, send, wait, waitText }) => {
+await withBrowser(async ({ back, click, evaluate, expireSessions, fill, go, hasText, onPage, runCli, send, wait, waitText }) => {
   const emailA = `parent-a-${randomUUID()}@example.test`
   const emailB = `parent-b-${randomUUID()}@example.test`
   const password = 'Fictitious-demo-password-123'

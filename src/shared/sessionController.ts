@@ -1,7 +1,7 @@
 import { api, ApiError } from './api/client.ts'
 import type { ChildProfile } from './api/types.ts'
 
-export interface SessionSnapshot {
+interface SessionSnapshot {
   phase: 'checking' | 'authenticated' | 'anonymous' | 'error'
   children: ChildProfile[]
 }
@@ -12,7 +12,7 @@ interface ActiveCheck {
   epoch: number
 }
 
-export interface SessionDeps {
+interface SessionDeps {
   loadChildren?: (signal?: AbortSignal) => Promise<ChildProfile[]>
   logout?: () => Promise<void>
 }

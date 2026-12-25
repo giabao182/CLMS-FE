@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHmac, randomUUID } from 'node:crypto'
-import { cardGap, withDemoBrowser } from './demo-browser.mjs'
+import { cardGap, withBrowser } from './browser-harness.mjs'
 import { excludedIn } from './parent-facing.mjs'
 
 const stages = ['turn-on', 'sign-in', 'recovery', 'turn-off']
@@ -24,7 +24,7 @@ const codeAt = (key, step) => {
 }
 const currentStep = () => Math.floor(Date.now() / 30_000)
 
-await withDemoBrowser(async ({ click, evaluate, fill, go, onPage, origin, send, wait, waitText }) => {
+await withBrowser(async ({ click, evaluate, fill, go, onPage, origin, send, wait, waitText }) => {
   const email = `parent-a-${randomUUID()}@example.test`
   let key
   let lastStep = 0

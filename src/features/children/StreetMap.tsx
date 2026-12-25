@@ -25,7 +25,7 @@ const handleIcons = { center: handleIcon('center'), edge: handleIcon('edge') }
 const handleEvents = { ...withAttribute('aria-hidden', 'true'), click: () => undefined }
 const edgeOnTop = 1000
 
-export interface CircleEditing {
+interface CircleEditing {
   center: Coordinates
   radiusMeters: number
   revision: number

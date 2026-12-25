@@ -1,6 +1,6 @@
 import { create } from 'qrcode'
 
-export interface QrModules {
+interface QrModules {
   size: number
   dark: boolean[]
 }
