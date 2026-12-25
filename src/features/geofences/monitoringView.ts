@@ -1,7 +1,7 @@
 import type { ActiveAlert, GeofenceSnapshot, MonitoringWarning } from '../../shared/api/types'
 import type { LocationStatus } from '../../shared/domain/types'
 
-export interface MonitoringView {
+interface MonitoringView {
   result: LocationStatus | null
   alert: ActiveAlert | null
   warning: MonitoringWarning | null

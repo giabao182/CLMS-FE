@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { gpsMovePacer, withDemoBrowser } from './demo-browser.mjs'
+import { gpsMovePacer, withBrowser } from './browser-harness.mjs'
 
 const deviceId = randomUUID()
 const thingId = randomUUID()
@@ -16,7 +16,7 @@ const bannerSelector = '[aria-label="Out-of-area alert"]'
 const banner = JSON.stringify(bannerSelector)
 const pause = (ms) => new Promise((done) => setTimeout(done, ms))
 
-await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wait, waitText, go, onPage, fill, click, send }) => {
+await withBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wait, waitText, go, onPage, fill, click, send }) => {
   const emailA = `parent-a-${randomUUID()}@example.test`
   const emailB = `parent-b-${randomUUID()}@example.test`
   const password = 'Fictitious-demo-password-123'

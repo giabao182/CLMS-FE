@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
-import { withDemoBrowser } from './demo-browser.mjs'
+import { withBrowser } from './browser-harness.mjs'
 
 const deviceId = randomUUID()
 const thingId = randomUUID()
@@ -83,7 +83,7 @@ const backendEnv = {
 }
 
 try {
-  await withDemoBrowser(async (browser) => {
+  await withBrowser(async (browser) => {
     const { apiOrigin, backend, origin, runCli, evaluate, wait, go, onPage, fill, click, waitText } = browser
     const [emailA, emailB] = await registerParents(origin)
     runCli('seed-demo-children', emailA, emailB)

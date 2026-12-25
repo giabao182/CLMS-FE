@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { withDemoBrowser } from './demo-browser.mjs'
+import { withBrowser } from './browser-harness.mjs'
 
 const stages = ['center', 'edge', 'fields', 'save', 'touch', 'locked']
 const through = process.argv[2] ?? stages.at(-1)
@@ -10,7 +10,7 @@ const pause = (ms) => new Promise((done) => setTimeout(done, ms))
 const mapSelector = '[aria-label^="Street map"]'
 const savedCircle = { type: 'CIRCLE', center: { lat: 10.77, lon: 106.66 }, radiusMeters: 200 }
 
-await withDemoBrowser(async ({ origin, runCli, send, evaluate, wait, waitText, go, onPage, fill, click }) => {
+await withBrowser(async ({ origin, runCli, send, evaluate, wait, waitText, go, onPage, fill, click }) => {
   const emailA = `parent-a-${randomUUID()}@example.test`
   const emailB = `parent-b-${randomUUID()}@example.test`
   const password = 'Fictitious-demo-password-123'

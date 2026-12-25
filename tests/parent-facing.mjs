@@ -1,4 +1,4 @@
-export const excludedDetails = [
+const excludedDetails = [
   { detail: 'screen code', pattern: /\bS\d{2}\b/ },
   { detail: 'course or assignment', pattern: /CNPMNC|Công nghệ phần mềm|Advanced Software Engineering|\bassignments?\b|shared foundation/i },
   { detail: 'Arduino', pattern: /\barduino\b/i },

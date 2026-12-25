@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { withDemoBrowser } from './demo-browser.mjs'
+import { withBrowser } from './browser-harness.mjs'
 import { excludedIn } from './parent-facing.mjs'
 
 const stages = ['add', 'isolation', 'layout']
@@ -10,7 +10,7 @@ const reached = (stage) => stages.indexOf(through) >= stages.indexOf(stage)
 const password = 'Fictitious-parent-password-123'
 const invalidName = 'Enter a display name with 1–100 characters.'
 
-await withDemoBrowser(async ({ back, click, evaluate, fill, go, hasText, onPage, origin, send, wait, waitText }) => {
+await withBrowser(async ({ back, click, evaluate, fill, go, hasText, onPage, origin, send, wait, waitText }) => {
   const emailA = `parent-a-${randomUUID()}@example.test`
   const emailB = `parent-b-${randomUUID()}@example.test`
   const register = async (email) => {

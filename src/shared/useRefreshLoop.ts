@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { ApiError } from './api/client'
 
-export const refreshInterval = 2000
+const refreshInterval = 2000
 
 export function useRefreshLoop({ enabled, read, onUnavailable, onFailure }: {
   enabled: boolean

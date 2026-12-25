@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "test": "node --test tests/website.test.mjs",
+    "test:smoke": "node --test --test-concurrency=1 \"tests/smoke-*.mjs\"",
     "preview": "vite preview"
   },
   "dependencies": {

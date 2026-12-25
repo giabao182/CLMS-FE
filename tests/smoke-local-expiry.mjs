@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { gpsMovePacer, withDemoBrowser } from './demo-browser.mjs'
+import { gpsMovePacer, withBrowser } from './browser-harness.mjs'
 
 const deviceId = randomUUID()
 const thingId = randomUUID()
@@ -21,7 +21,7 @@ const inside = [10.77085, 106.66]
 const outside = [10.77095, 106.66]
 const pause = (ms) => new Promise((done) => setTimeout(done, ms))
 
-await withDemoBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wait, waitText, go, onPage, fill, click }) => {
+await withBrowser(async ({ apiOrigin, backend, origin, runCli, evaluate, wait, waitText, go, onPage, fill, click }) => {
   const email = `parent-a-${randomUUID()}@example.test`
   const otherEmail = `parent-b-${randomUUID()}@example.test`
   const password = 'Fictitious-demo-password-123'

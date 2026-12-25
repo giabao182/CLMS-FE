@@ -33,9 +33,8 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Run Demo 1 unit tests
-        if: ${{ hashFiles('tests/demo-1.test.mjs') != '' }}
-        run: node --test tests/demo-1.test.mjs
+      - name: Run unit tests
+        run: npm test
 
       - name: Typecheck and build
         run: npm run build

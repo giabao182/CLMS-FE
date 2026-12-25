@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { withDemoBrowser } from './demo-browser.mjs'
+import { withBrowser } from './browser-harness.mjs'
 
 const deviceId = randomUUID()
 const thingId = randomUUID()
@@ -31,7 +31,7 @@ async function signIn({ onPage, fill, click }, email) {
   await onPage('/dashboard')
 }
 
-await withDemoBrowser(async (browser) => {
+await withBrowser(async (browser) => {
   const { apiOrigin, backend, origin, runCli, evaluate, wait, waitText, go, onPage, send } = browser
   const [emailA, emailB] = await registerParents(origin)
   runCli('seed-demo-children', emailA, emailB)
@@ -123,7 +123,7 @@ await withDemoBrowser(async (browser) => {
   console.log('PASS refresh failure: a failed refresh hides the warning behind the retry notice.')
 }, webhookEnv, { watchdog: true })
 
-await withDemoBrowser(async (browser) => {
+await withBrowser(async (browser) => {
   const { events, origin, send, evaluate, go } = browser
   await go('/login')
   await evaluate(`navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then(() => true)`)

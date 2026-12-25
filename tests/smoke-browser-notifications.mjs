@@ -3,7 +3,7 @@ import { createECDH, randomBytes, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { cardGap, withDemoBrowser } from './demo-browser.mjs'
+import { cardGap, withBrowser } from './browser-harness.mjs'
 
 const deviceId = randomUUID()
 const thingId = randomUUID()
@@ -72,7 +72,7 @@ function signInWith({ onPage, fill, click }) {
   }
 }
 
-await withDemoBrowser(async (browser) => {
+await withBrowser(async (browser) => {
   const { apiOrigin, backend, origin, runCli, evaluate, wait, waitText, go, onPage, click } = browser
   const [emailA, emailB] = await registerParents(origin)
   runCli('seed-demo-children', emailA, emailB)
@@ -165,7 +165,7 @@ await withDemoBrowser(async (browser) => {
   console.log('PASS bar ownership: a return clears the bar, and another parent sees no alert.')
 }, webhookEnv)
 
-await withDemoBrowser(async (browser) => {
+await withBrowser(async (browser) => {
   const { databasePath, events, origin, runCli, send, evaluate, wait, waitText, go, onPage, click } = browser
   const [emailA, emailB] = await registerParents(origin)
   runCli('seed-demo-children', emailA, emailB)

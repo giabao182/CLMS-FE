@@ -7,7 +7,7 @@ export function codeError(code: string): string {
   return new RegExp(`^[0-9]{${codeLength}}$`).test(code) ? '' : `Enter the ${codeLength}-digit code.`
 }
 
-export function recoveryCodeError(code: string): string {
+function recoveryCodeError(code: string): string {
   return code && code.length <= recoveryCodeMaxLength ? '' : 'Enter a recovery code.'
 }
 

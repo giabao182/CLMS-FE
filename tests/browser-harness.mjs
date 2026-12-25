@@ -67,7 +67,7 @@ export function gpsMovePacer() {
   }
 }
 
-export async function withDemoBrowser(run, backendEnv = {}, { watchdog = false } = {}) {
+export async function withBrowser(run, backendEnv = {}, { watchdog = false } = {}) {
   const backend = process.env.CLMS_TEST_BACKEND_DIR && resolve(process.env.CLMS_TEST_BACKEND_DIR)
   const chrome = process.env.CLMS_TEST_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
   assert(backend && existsSync(join(backend, 'dist/main.js')), 'Set CLMS_TEST_BACKEND_DIR to the compiled backend.')
