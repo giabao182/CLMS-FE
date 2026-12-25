@@ -38,14 +38,14 @@ Shared components live in `src/components` and own their CSS modules. Feature co
 | `Card` | The surface for every region and setup task. The page supplies its heading. |
 | `Input`, `Select`, `Checkbox` | `Input` and `Select` share the `Field` wrapper. Every field has a visible label. Hints and errors are linked through `aria-describedby`. Errors carry an icon and the outside color. |
 | `StatusBadge` | Location: Inside (check icon), Outside (warning triangle), Unknown (question icon, dashed border). Monitoring: on (play icon), off (pause icon, dashed border). |
-| `Notice` | Page and form messages: `info`, `success`, `warning`, and `danger`, each with its own icon and a left accent border. An out-of-area alert is a `danger` notice with a title; the alert bar stacks one per child. A monitoring interruption warning is a `warning` notice with a title in the profile's Status region. |
+| `Notice` | Page and form messages: `info`, `success`, `warning`, and `danger`, each with its own icon and a left accent border. An out-of-area alert is a `danger` notice with a title; the alert bar stacks one per child. A GPS-loss warning is a `warning` notice with a title in the profile's Status region. |
 | `PageHeader` | The page title, a one-line description, and an optional action. |
 | `Brand` | The CLMS mark and name, linking to the overview. |
 
 ## Layouts
 
 - **Account pages** (sign in, sign up, page not found): the brand above one centered card holding the Sign in and Sign up tabs and the page, at every width.
-- **App pages**: a top bar with the brand and Sign out, then the alert bar while any child is outside the allowed area, then the content, up to `--content-width` wide. The alert bar sticks to the top of the viewport above the map (`--z-alert-bar`).
+- **App pages**: a top bar with the brand, Security, and Sign out, then the alert bar while any child is outside the allowed area, then the content, up to `--content-width` wide. The alert bar sticks to the top of the viewport above the map (`--z-alert-bar`).
 - **Overview**: a responsive grid of child profile cards, then the Browser notifications card.
 - **Child profile**: the alert bar, then the status, the map, and Set up (allowed area, paired device, profile name). Below 1024 px these stack in that order. From 1024 px the map takes a left column that stays in view while the page scrolls, and the status card and Set up fill the right column.
 
@@ -55,7 +55,7 @@ Leaflet keeps its behavior. The canvas, the zoom and attribution controls, the s
 
 ## Rules
 
-- Colours come only from `src/styles/tokens.css`. Other stylesheets and TypeScript reference tokens; the unit suite rejects raw hex, `rgb()`, `hsl()`, `white`, and `black` elsewhere.
+- Colors come only from `src/styles/tokens.css`. Other stylesheets and TypeScript reference tokens; the unit suite rejects raw hex, `rgb()`, `hsl()`, `white`, and `black` elsewhere.
 - Add a token to the token file before using a new value. When it is a text, border, or focus color, add its pair to `tests/design-tokens.mjs`, which the unit suite checks against WCAG AA (4.5:1 for text, 3:1 for borders and focus).
 - Use Lucide icons. Do not use emoji as icons.
 - Pointer cursor on every clickable control; `not-allowed` on disabled ones.
