@@ -6,7 +6,7 @@ The main repository includes this one as its `frontend/` folder. Its [README](ht
 
 ## Run it
 
-Use Node.js 22.23.x or 24 with npm. Start the API from the main repository first, then run:
+Use Node.js 22.23 or a later 22 release. Start the API from the main repository first, then run:
 
 ```powershell
 npm ci
